@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any, Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from ...db.models import Job, SearchRun
+from ...config import get_config
+from ...db.models import Job, SearchRun, utcnow
 from ..deps import SessionDep, fail
 from ...jobs import (
     JobFilter,
@@ -83,10 +85,23 @@ def runs(session: SessionDep, limit: int = 30) -> dict[str, Any]:
 
 @router.get("/queue")
 def queue(session: SessionDep) -> dict[str, Any]:
-    """排队数与执行数分开返回，前端不得把「排队中」显示成「执行中」。"""
+    """排队数与执行数分开返回，前端不得把「排队中」显示成「执行中」。
 
+    另外给出近 ``scraping.queue_recent_hours`` 小时的增量计数：累计值只说明「曾经失败过」，
+    拿它判断当下健康度会让红点在问题修好几天后仍然赖在界面上。
+    """
+
+    hours = get_config().scraping.queue_recent_hours
     stat = dict(
         session.execute(select(SearchRun.status, func.count(SearchRun.id)).group_by(SearchRun.status)).all()
+    )
+    since = utcnow() - timedelta(hours=hours)
+    recent = dict(
+        session.execute(
+            select(SearchRun.status, func.count(SearchRun.id))
+            .where(SearchRun.finished_at >= since)
+            .group_by(SearchRun.status)
+        ).all()
     )
     return {
         "queued": int(stat.get("queued", 0)),
@@ -94,6 +109,9 @@ def queue(session: SessionDep) -> dict[str, Any]:
         "succeeded": int(stat.get("succeeded", 0)),
         "failed": int(stat.get("failed", 0)),
         "skipped": int(stat.get("skipped", 0)),
+        "recent_hours": hours,
+        "recent_failed": int(recent.get("failed", 0)),
+        "recent_succeeded": int(recent.get("succeeded", 0)),
     }
 
 

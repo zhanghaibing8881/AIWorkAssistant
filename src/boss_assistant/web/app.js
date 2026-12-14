@@ -95,9 +95,31 @@ function query(params) {
 }
 
 /** 统一请求层：非 2xx 时抛出后端给出的中文错误（detail.error）。 */
+
+// 每个请求都必须有硬超时：后端要等 LLM 和浏览器，一旦卡住，没有上限的 fetch
+// 会让按钮永远转圈，用户只能刷新页面。按端点分级——一刀切的短超时会误杀慢接口，
+// 一刀切的长超时又让普通查询卡在半分钟以上。数值只在这一处维护。
+const TIMEOUT_TIERS = [
+  { match: /^\/api\/(rewrites|llm)\b/, ms: 300000, why: '改写 / LLM 连通测试' },
+  { match: /^\/api\/jobs\/(paste|analyze-text|match)\b/, ms: 180000, why: 'JD 解析' },
+  { match: /^\/api\/jobs\/\d+\/(analyze|detail)$/, ms: 180000, why: '单职位分析 / 抓详情' },
+  { match: /^\/api\/resumes\//, ms: 180000, why: '简历上传解析' },
+  { match: /^\/api\/sites\/[^/]+\/(check|reload)$/, ms: 120000, why: '登录态检查要开浏览器' },
+];
+const DEFAULT_TIMEOUT_MS = 30000;
+
+function timeoutFor(path) {
+  const clean = String(path || '').split('?')[0];
+  const tier = TIMEOUT_TIERS.find((t) => t.match.test(clean));
+  return tier ? tier.ms : DEFAULT_TIMEOUT_MS;
+}
+
 async function api(path, options = {}) {
-  const { method = 'GET', body, form, silent } = options;
-  const init = { method, headers: {} };
+  const { method = 'GET', body, form, silent, timeoutMs } = options;
+  const limit = timeoutMs || timeoutFor(path);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), limit);
+  const init = { method, headers: {}, signal: controller.signal };
   if (form) {
     init.body = form;
   } else if (body !== undefined) {
@@ -108,7 +130,12 @@ async function api(path, options = {}) {
   try {
     response = await fetch(path, init);
   } catch (exc) {
+    if (exc && (exc.name === 'AbortError' || exc.name === 'TimeoutError')) {
+      throw new Error(`请求超时（${Math.round(limit / 1000)} 秒）：后端未在限定时间内响应，请查看「系统」页日志`);
+    }
     throw new Error(`网络请求失败：${exc}`);
+  } finally {
+    clearTimeout(timer);
   }
   const text = await response.text();
   let data = null;
@@ -280,10 +307,11 @@ async function refreshBadges() {
     } else if (queue.running > 0) {
       badge.className = 'badge ok';
       badge.textContent = `执行中 ${queue.running}`;
-    } else if (queue.failed > 0) {
-      // 队里没有任务了，红色只该用于「现在就有问题」；历史失败列在执行面板里
+    } else if (queue.recent_failed > 0) {
+      // 队里没有任务了，红色只该用于「现在就有问题」；只统计近 N 小时，
+      // 否则累计失败数会让这个提示在问题早已修好之后仍然挂在界面上。
       badge.className = 'badge idle';
-      badge.textContent = `队列空闲 · 历史失败 ${queue.failed}`;
+      badge.textContent = `队列空闲 · 近${queue.recent_hours}小时失败 ${queue.recent_failed}（累计 ${queue.failed}）`;
     } else {
       badge.className = 'badge idle';
       badge.textContent = '队列空闲';

@@ -96,6 +96,16 @@ def test_queue_counts_are_flat_and_separate(client) -> None:
         assert isinstance(data.get(key), int), f"/api/jobs/queue 缺少整数字段 {key}：{data}"
 
 
+def test_queue_reports_recent_failures_separately(client) -> None:
+    """界面角标只看近期失败：累计数会把早已修好的问题一直显示成红点。"""
+
+    data = client.get("/api/jobs/queue").json()
+    assert isinstance(data.get("recent_failed"), int), data
+    assert isinstance(data.get("recent_succeeded"), int), data
+    assert isinstance(data.get("recent_hours"), int) and data["recent_hours"] > 0, data
+    assert data["recent_failed"] <= data["failed"], data
+
+
 def test_runs_separate_status_and_stage(client) -> None:
     allowed_status = {"queued", "running", "succeeded", "failed", "skipped"}
     data = client.get("/api/jobs/runs?limit=50").json()

@@ -32,6 +32,7 @@ scraping:
   cache_ttl_minutes: 720   # 命中该时间窗内的缓存则不再发起网络请求
   site_timeout_s: 120      # 单站点整体看门狗，超时即失败，绝不把队列钉死
   max_browsers: 1          # 同时最多打开几个浏览器实例（共享硬件资源，串行更稳）
+  queue_recent_hours: 24   # 队列角标「近期失败」的统计窗口，累计失败数只作历史参考
   dump_on_failure: true    # 抓不到数据时保存截图与 HTML 到 data/logs/debug，便于改站点配置
 
 resume:

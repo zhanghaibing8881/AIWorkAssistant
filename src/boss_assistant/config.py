@@ -71,6 +71,8 @@ class ScrapingConfig(BaseModel):
     cache_ttl_minutes: int = 720
     site_timeout_s: int = 120
     max_browsers: int = 1
+    # 队列接口「近期失败」的统计窗口：累计数只能证明历史，不能用来判断当下
+    queue_recent_hours: int = 24
     # 抓不到数据时把截图与 HTML 落到 data/logs/debug，便于据此更新站点配置
     dump_on_failure: bool = True
 

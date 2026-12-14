@@ -21,28 +21,30 @@ router = APIRouter(prefix="/api/system", tags=["system"])
 
 SETTINGS_KEY = "runtime_overrides"
 
-# 允许在界面上改的白名单：分组 → 字段 → (类型, 范围)。硬编码字段名，避免任意键写入。
-TUNABLE: dict[str, dict[str, tuple[type, Any]]] = {
+# 允许在界面上改的白名单：分组 → 字段 → (类型, 范围, 中文名, 说明)。
+# 字段名必须写死，既是为了挡住任意键写入，也是因为界面要显示中文而不是 site_timeout_s 这种代码名。
+TUNABLE: dict[str, dict[str, tuple[type, Any, str, str]]] = {
     "scraping": {
-        "headless": (bool, None),
-        "detail_fetch": (bool, None),
-        "max_pages": (int, (1, 20)),
-        "detail_limit": (int, (0, 60)),
-        "delay_min_ms": (int, (0, 60000)),
-        "delay_max_ms": (int, (0, 120000)),
-        "cache_ttl_minutes": (int, (0, 10080)),
-        "site_timeout_s": (int, (30, 1800)),
-        "max_browsers": (int, (1, 4)),
-        "nav_timeout_ms": (int, (5000, 180000)),
-        "response_timeout_ms": (int, (5000, 180000)),
+        "headless": (bool, None, "无头模式", "关掉后能看到浏览器窗口，扫码和处理验证码时必须关"),
+        "detail_fetch": (bool, None, "补抓详情页", "开启后为部分职位抓完整 JD，改写质量更高但更慢"),
+        "max_pages": (int, (1, 20), "每次搜索翻页数", "翻得越多抓得越全，也越容易被站点风控"),
+        "detail_limit": (int, (0, 60), "详情补抓条数", "单次搜索最多补抓多少条详情页"),
+        "delay_min_ms": (int, (0, 60000), "请求间隔下限（毫秒）", "对站点友好，也是风控第一道防线"),
+        "delay_max_ms": (int, (0, 120000), "请求间隔上限（毫秒）", "实际间隔在上下限之间随机"),
+        "cache_ttl_minutes": (int, (0, 10080), "缓存有效期（分钟）", "该时间窗内命中库内数据就不再发起抓取"),
+        "site_timeout_s": (int, (30, 1800), "单站点看门狗（秒）", "超时即判失败，绝不把队列钉死"),
+        "max_browsers": (int, (1, 4), "同时最多浏览器数", "共享硬件资源，串行更稳"),
+        "queue_recent_hours": (int, (1, 720), "近期失败统计窗口（小时）", "队列角标只提示这个窗口内的失败，累计数只作历史参考"),
+        "nav_timeout_ms": (int, (5000, 180000), "页面导航超时（毫秒）", "打开一个页面最多等多久"),
+        "response_timeout_ms": (int, (5000, 180000), "接口响应超时（毫秒）", "等待站点列表接口返回的最长时间"),
     },
     "rewrite": {
-        "require_fact_refs": (bool, None),
-        "temperature": (float, (0.0, 2.0)),
-        "max_jobs_per_batch": (int, (1, 20)),
+        "require_fact_refs": (bool, None, "强制事实溯源", "开启后简历里没有的依据一律不许写进改写结果，宁缺毋滥"),
+        "temperature": (float, (0.0, 2.0), "改写温度", "越低越贴合原文，越高越灵活"),
+        "max_jobs_per_batch": (int, (1, 20), "单批改写职位数", "一次交给模型处理的职位数量"),
     },
     "resume": {
-        "max_upload_mb": (int, (1, 100)),
+        "max_upload_mb": (int, (1, 100), "简历上传上限（MB）", "超过即拒绝"),
     },
 }
 
@@ -122,7 +124,19 @@ def get_settings(session: SessionDep) -> dict[str, Any]:
             },
         },
         "overrides": current_overrides(session),
-        "tunable": {g: {k: v[1] for k, v in f.items()} for g, f in TUNABLE.items()},
+        # 前端按「分组.字段」的扁平键渲染表单，元数据必须一次给全：
+        # 只给范围的话界面既没有中文名也拿不到上下限。
+        "tunable": {
+            f"{group}.{key}": {
+                "kind": spec[0].__name__,
+                "min": spec[1][0] if spec[1] else None,
+                "max": spec[1][1] if spec[1] else None,
+                "label": spec[2],
+                "help": spec[3],
+            }
+            for group, fields in TUNABLE.items()
+            for key, spec in fields.items()
+        },
         "config_errors": _site_errors(),
     }
 
