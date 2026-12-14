@@ -11,10 +11,55 @@ from pathlib import Path
 import pytest
 
 
+def _web(name: str) -> str:
+    """读界面源文件：前端没有运行时测试，结构性契约只能静态锁定。"""
+
+    return (Path(__file__).resolve().parents[1] / "src" / "boss_assistant" / "web" / name).read_text(encoding="utf-8")
+
+
 def test_frontend_is_served(client) -> None:
     resp = client.get("/")
     assert resp.status_code == 200
     assert "助手" in resp.text or "boss" in resp.text.lower()
+
+
+def test_css_honours_the_hidden_attribute() -> None:
+    """界面全靠 hidden 控制显隐；一旦某条 display 规则压过 UA 样式，弹窗会常驻挡点击。"""
+
+    css = _web("styles.css")
+    assert "[hidden]" in css and "display: none" in css
+
+
+def test_sidebar_version_badge_exists(client) -> None:
+    """app.js 会写 #app-version；节点缺失时 init 抛错，版本号永远不显示。"""
+
+    assert 'id="app-version"' in client.get("/").text
+
+
+def test_fact_editor_passes_parent_item_to_bullet_block() -> None:
+    """真实崩溃：调用点传了单条 bullet，而函数内部按 item.bullets[index] 取值 → TypeError。
+
+    同时成果数组必须挂回 S.profile，否则「+ 增加一条成果」「删除这条」改了个副本，
+    界面一刷新就丢。
+    """
+
+    js = _web("app.js")
+    assert "bulletBlock(section.key, path, item, i)" in js
+    assert "bullets[i], i)" not in js
+    assert "if (!Array.isArray(item.bullets)) item.bullets = [];" in js
+    assert "item.bullets.forEach" in js
+
+    css = (Path(__file__).resolve().parents[1] / "src" / "boss_assistant" / "web" / "styles.css").read_text(encoding="utf-8")
+    assert "[hidden]" in css and "display: none" in css
+
+
+def test_healthz_is_not_shadowed_by_static_mount(client) -> None:
+    """根路径挂载静态目录会吃掉后注册的路由；界面启动第一句就是 /healthz，必须 200。"""
+
+    resp = client.get("/healthz")
+    assert resp.status_code == 200, resp.text
+    assert resp.json().get("ok") is True
+    assert resp.json().get("version")
 
 
 def test_health_reports_dependencies(client) -> None:

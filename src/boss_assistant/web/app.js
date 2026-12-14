@@ -281,16 +281,17 @@ async function refreshBadges() {
       badge.className = 'badge ok';
       badge.textContent = `执行中 ${queue.running}`;
     } else if (queue.failed > 0) {
-      badge.className = 'badge err';
-      badge.textContent = `空闲 · 失败 ${queue.failed}`;
+      // 队里没有任务了，红色只该用于「现在就有问题」；历史失败列在执行面板里
+      badge.className = 'badge idle';
+      badge.textContent = `队列空闲 · 历史失败 ${queue.failed}`;
     } else {
       badge.className = 'badge idle';
       badge.textContent = '队列空闲';
     }
     S.activeRuns = queue.queued + queue.running;
-  const llm = $('#llm-badge');
-  if (providers.default) {
-    llm.className = 'badge ok';
+    const llm = $('#llm-badge');
+    if (providers.default) {
+      llm.className = 'badge ok';
       llm.textContent = `LLM 默认：${providers.default}`;
     } else if (providers.items.length) {
       llm.className = 'badge warn';
@@ -955,9 +956,10 @@ function itemBlock(section, item, index) {
   const fields = el('div', { class: 'fields' }, section.fields.map((meta) => fieldRow(section, path, meta, getPath(item, meta[0]))));
   const parts = [head, fields];
   if (section.kind === 'bulleted') {
-    const bullets = getPath(S.profile, `${path}.bullets`) || [];
+    // 必须挂在 item 上（而不是本地副本），否则新增/删除的条目不会写回 S.profile
+    if (!Array.isArray(item.bullets)) item.bullets = [];
     parts.push(el('div', { class: 'fact-group', text: section.bulletLabel }));
-    bullets.forEach((_, i) => parts.push(bulletBlock(section.key, path, bullets[i], i)));
+    item.bullets.forEach((_, i) => parts.push(bulletBlock(section.key, path, item, i)));
     parts.push(
       el('button', {
         type: 'button',
@@ -2010,8 +2012,13 @@ LOADERS.settings = async () => {
 /* ================= 启动 ================= */
 
 async function init() {
-  const health = await api('/healthz');
-  $('#app-version').textContent = `v${health.version}`;
+  // 探活只用来显示版本号，失败不能让界面停在空白状态——后面的接口调用会各自报错
+  try {
+    const health = await api('/healthz', { silent: true });
+    $('#app-version').textContent = `v${health.version}`;
+  } catch (exc) {
+    console.warn('健康检查未通过', exc);
+  }
   await switchView('search');
   refreshBadges().catch(() => {});
 }

@@ -20,6 +20,9 @@
 }
 
 * { box-sizing: border-box; }
+/* 界面全靠 hidden 属性控制显隐（弹窗、视图切换）。这里任何 display 声明都会
+   盖掉浏览器默认的 [hidden]{display:none}，导致弹窗常驻并挡住整页点击。 */
+[hidden] { display: none !important; }
 html, body { height: 100%; }
 body {
   margin: 0;

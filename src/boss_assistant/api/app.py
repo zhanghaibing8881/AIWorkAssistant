@@ -192,6 +192,11 @@ def create_app() -> FastAPI:
     for module in ROUTERS:
         app.include_router(module.router)
 
+    # 必须先于挂载静态目录注册：根路径的 mount 会吃掉它之后注册的所有路由
+    @app.get("/healthz")
+    def healthz() -> dict[str, Any]:
+        return {"ok": True, "version": __version__}
+
     web_dir = Path(__file__).resolve().parent.parent / "web"
     if web_dir.is_dir():
         app.mount("/", StaticFiles(directory=str(web_dir), html=True), name="web")
@@ -200,10 +205,6 @@ def create_app() -> FastAPI:
         @app.get("/")
         def _missing_ui() -> Response:
             return JSONResponse({"detail": {"error": f"未找到界面目录：{web_dir}"}}, status_code=500)
-
-    @app.get("/healthz")
-    def healthz() -> dict[str, Any]:
-        return {"ok": True, "version": __version__}
 
     return app
 
