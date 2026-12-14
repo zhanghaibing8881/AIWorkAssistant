@@ -87,19 +87,33 @@ def test_markdown_without_audit_has_no_internal_sections(rewrite_result: dict, b
     assert "待补充" not in md
 
 
-def test_html_without_audit_cuts_both_internal_sections(rewrite_result: dict, basic: dict, audit: dict) -> None:
-    body = html_without_audit(render_markdown(rewrite_result, basic=basic, audit=audit))
+def test_html_without_audit_cuts_internal_sections_and_fact_markers(rewrite_result: dict, basic: dict, audit: dict) -> None:
+    md = render_markdown(rewrite_result, basic=basic, audit=audit)
+    body = html_without_audit(md)
     assert "Rust" not in body
     assert "高并发经验" not in body
     assert "## 个人简介" in body
+    # 投递版正文不留内部角标
+    assert "`[exp-1.b1]`" not in body
+    assert "`[skill-1]`" not in body
 
 
-def test_deliverable_html_drops_internal_sections_and_fact_markers_stay(rewrite_result: dict, basic: dict, audit: dict) -> None:
+def test_deliverable_html_drops_internal_sections_and_fact_markers(rewrite_result: dict, basic: dict, audit: dict) -> None:
     md = render_markdown(rewrite_result, basic=basic, audit=audit)
     clean = render_html(html_without_audit(md), title="投递 A 公司", hide_audit=True)
     assert "Rust" not in clean
     assert "待补充" not in clean
     assert "张三" in clean
+    assert "`[" not in clean
+
+
+def test_review_version_keeps_fact_markers(rewrite_result: dict, basic: dict, audit: dict) -> None:
+    """核对版必须保留角标，否则无法回溯每句话出自哪条事实。"""
+
+    md = render_markdown(rewrite_result, basic=basic, audit=audit)
+    assert "`[skill-1]`" in md and "`[exp-1.b1]`" in md
+    full = render_html(md, hide_audit=False)
+    assert "skill-1" in full
 
 
 def test_full_html_keeps_audit_for_review(rewrite_result: dict, basic: dict, audit: dict) -> None:

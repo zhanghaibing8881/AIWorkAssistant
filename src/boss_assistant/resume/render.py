@@ -14,6 +14,9 @@ import re
 from pathlib import Path
 from typing import Any, Optional
 
+# 事实溯源角标：`[skill-1]` 或 `[exp-1.b1, basic.years_experience]`
+_FACT_MARKER_RE = re.compile(r"\s*`\[[A-Za-z0-9_.\-,\s]+\]`")
+
 _SEC_TITLES = {
     "summary": "个人简介",
     "skills": "专业技能",
@@ -244,9 +247,16 @@ def render_html(markdown_text: str, *, title: str = "简历", hide_audit: bool =
 
 
 def html_without_audit(markdown_text: str) -> str:
+    """投递版正文：去掉核对章节与事实溯源标记。
+
+    「待补充」「已拦截的虚构风险」和 `` `[skill-1]` `` 这类标记是给自己核对用的，
+    发给 HR 会显得奇怪，所以四种导出格式都先经过这里剥离一遍。
+    """
+
     for header in ("## 待补充", "## 已拦截的虚构风险"):
         if header in markdown_text:
             markdown_text = markdown_text.split(header)[0]
+    markdown_text = _FACT_MARKER_RE.sub("", markdown_text)
     return markdown_text.rstrip() + "\n"
 
 
