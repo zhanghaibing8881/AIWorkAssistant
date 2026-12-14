@@ -6,15 +6,22 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
+
+SRC_ROOT = Path(__file__).resolve().parents[1] / "src" / "boss_assistant"
 
 
 def _web(name: str) -> str:
     """读界面源文件：前端没有运行时测试，结构性契约只能静态锁定。"""
 
-    return (Path(__file__).resolve().parents[1] / "src" / "boss_assistant" / "web" / name).read_text(encoding="utf-8")
+    return (SRC_ROOT / "web" / name).read_text(encoding="utf-8")
+
+
+def _api_source(name: str) -> str:
+    return (SRC_ROOT / "api" / "routes" / name).read_text(encoding="utf-8")
 
 
 def test_frontend_is_served(client) -> None:
@@ -139,3 +146,49 @@ def test_logs_never_store_api_keys_in_clear(client) -> None:
     )
     body = client.get("/api/system/logs?limit=10").text
     assert secret not in body
+
+
+def test_site_config_endpoint_feeds_the_yaml_modal(client) -> None:
+    """界面「YAML」按钮读的是 path / exists / yaml；接口只回 config 时弹窗显示 undefined。"""
+
+    resp = client.get("/api/sites/boss/config")
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data.get("exists") is True, data
+    assert Path(data["path"]).name == "boss.yaml"
+    assert "id: boss" in data["yaml"]
+    assert data.get("config")
+
+
+def test_site_config_dump_is_not_self_referential() -> None:
+    """真实 500：注册表把 doc 自己塞进 doc["raw"]，序列化时报 Circular reference。"""
+
+    import json
+
+    from boss_assistant.sites import get_site_registry
+
+    payload = get_site_registry().require("boss").model_dump()
+    assert "raw" not in payload["raw"], "raw 不该再套一层 raw"
+    json.dumps(payload)
+
+
+def test_sites_table_only_reads_fields_the_api_returns(client) -> None:
+    """曾经渲染过接口根本不存在的 `site.driver`，那一列直接显示 undefined。"""
+
+    js = _web("app.js")
+    assert "site.driver" not in js
+    first = client.get("/api/sites").json()["sites"][0]
+    for field in ("id", "name", "enabled", "homepage", "cities", "job_count", "queue", "state", "login_task"):
+        assert field in first, f"界面用到 site.{field}，接口没返回"
+
+
+def test_login_guidance_names_real_button_labels() -> None:
+    """引导文案让用户点的按钮必须真的存在：曾写成「复查登录态」，而按钮叫「检查」。"""
+
+    js = _web("app.js")
+    html = _web("index.html")
+    labels = re.findall(r"点「([^」]+)」", _api_source("sites.py"))
+    assert labels, "登录流程没有给出后续操作引导"
+    for label in labels:
+        exists = f"text: '{label}'" in js or f">{label}<" in html
+        assert exists, f"引导用户点「{label}」，界面没有这个按钮"

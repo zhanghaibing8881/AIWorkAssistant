@@ -549,7 +549,9 @@ function watchLogin(siteId) {
       if (!status.running) {
         clearInterval(loginTimers[siteId]);
         delete loginTimers[siteId];
-        toast(status.message || '登录流程结束', status.stage === 'done' ? 'ok' : 'err', 8000);
+        // 窗口被关掉只是「需要复查」，不是失败，用中性色；真正失败才红色
+        const kind = status.stage === 'done' ? 'ok' : status.stage === 'closed' ? 'info' : 'err';
+        toast(status.message || '登录流程结束', kind, 8000);
       }
     } catch (exc) {
       clearInterval(loginTimers[siteId]);
@@ -1747,7 +1749,7 @@ function renderSitesTable() {
           : el('span', { class: 'pill', text: '未检测' });
     table.tBodies[0].appendChild(
       el('tr', {}, [
-        el('td', {}, [el('b', { text: site.name }), el('div', { class: 'hint', text: `${site.id}｜${site.driver}｜${(site.cities || []).length} 个城市别名` })]),
+        el('td', {}, [el('b', { text: site.name }), el('div', { class: 'hint', text: `${site.id}｜${site.homepage}｜${Object.keys(site.cities || {}).length} 个城市别名` })]),
         el('td', {}, [status]),
         el('td', {}, [login, el('div', { class: 'hint', text: `检测于 ${fmtAge(state.checked_at)}` })]),
         el('td', { text: String(site.job_count) }),

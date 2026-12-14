@@ -144,8 +144,16 @@ async def _run_login(site_id: str) -> None:
         )
     except Exception as exc:  # noqa: BLE001 - 后台任务必须自己吞掉异常并留痕
         message = f"登录流程异常：{type(exc).__name__}: {exc}"
-        _login_state[site_id] = {"running": False, "stage": "failed", "message": message}
-        _persist(site_id, logged_in=False, note=message, error=message)
+        reason = str(exc).splitlines()[0]
+        if "TargetClosedError" in type(exc).__name__ or "has been closed" in reason:
+            # 扫完码顺手关掉窗口是常态，不该报成「流程异常」：cookie 已经落在
+            # persistent profile 里，复查一次登录态就能确认。
+            message = "浏览器窗口已关闭；若刚才已完成扫码，请点「检查」确认登录态，否则重新点「登录」"
+            _login_state[site_id] = {"running": False, "stage": "closed", "message": message}
+            _persist(site_id, note=message, error="")
+        else:
+            _login_state[site_id] = {"running": False, "stage": "failed", "message": message}
+            _persist(site_id, logged_in=False, note=message, error=message)
 
 
 def _persist(site_id: str, **changes: Any) -> None:
@@ -180,7 +188,18 @@ def cities(session: SessionDep) -> dict[str, Any]:
 
 @router.get("/{site_id}/config")
 def site_config(site_id: str) -> dict[str, Any]:
-    site = get_site_registry().get(site_id)
+    """界面「YAML」按钮要看的是配置文件本身：路径 + 原文，照着路径改完再点「重载站点配置」。"""
+
+    registry = get_site_registry()
+    site = registry.get(site_id)
     if site is None:
         raise fail(404, f"未注册的站点：{site_id}")
-    return {"id": site.id, "config": site.raw}
+    path = registry.sites_dir / f"{site_id}.yaml"
+    exists = path.is_file()
+    return {
+        "id": site.id,
+        "path": str(path),
+        "exists": exists,
+        "yaml": path.read_text(encoding="utf-8") if exists else "",
+        "config": site.raw,
+    }

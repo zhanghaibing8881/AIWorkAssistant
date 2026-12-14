@@ -126,6 +126,31 @@ def test_job51_city_codes_match_the_official_dictionary() -> None:
         assert site.city_code(name) == code, f"{name} 应为 {code}，实为 {site.city_code(name)}"
 
 
+def test_boss_city_codes_match_the_official_dictionary() -> None:
+    """码取自 zhipin 自己的 city/site.json（400 城）。
+
+    重庆曾被写成 101041700、大连写成 101160200：城市码错了不报错，只会安静抓到别的城市的职位，
+    所以逐条锚定，且必须写「实测来自字典」而不是凭印象补。
+    """
+
+    site = get_site_registry().require("boss")
+    expected = {
+        "全国": "100010000",
+        "北京": "101010100",
+        "上海": "101020100",
+        "重庆": "101040100",
+        "大连": "101070200",
+        "沈阳": "101070100",
+        "南京": "101190100",
+        "苏州": "101190400",
+        "杭州": "101210100",
+        "深圳": "101280600",
+        "成都": "101270100",
+    }
+    for name, code in expected.items():
+        assert site.city_code(name) == code, f"boss {name} 应为 {code}，实为 {site.city_code(name)}"
+
+
 def test_dom_rule_supports_json_attribute_and_multi_element_fields() -> None:
     """列表卡片没有可点链接时，靠埋点属性里的 JSON 拿职位号——必须配置可表达，不能写死代码。"""
 

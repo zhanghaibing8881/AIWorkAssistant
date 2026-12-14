@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 from typing import Any, Optional
 
@@ -155,7 +156,9 @@ class SiteRegistry:
                 doc = _normalize(doc)
                 doc.setdefault("id", path.stem)
                 doc.setdefault("name", doc["id"])
-                doc["raw"] = doc
+                # 直接把 doc 自己塞进 doc["raw"] 会形成自引用，JSON 序列化时炸成
+                # 「Circular reference detected」，凡是要回传站点配置的接口都会 500。
+                doc["raw"] = copy.deepcopy(doc)
                 site = SiteConfig.model_validate(doc)
                 self._sites[site.id] = site
             except Exception as exc:  # 单个配置写错不能拖垮整个应用
