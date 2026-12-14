@@ -66,15 +66,34 @@ class BrowserManager:
         """取得（必要时启动）该站点的持久化 context。调用方须已持有该站点锁。"""
 
         entry = self._entries.get(site_id)
+        if entry is not None and not self._alive(entry[1]):
+            # 扫码后人常常直接把浏览器窗口关掉：persistent profile 里凭证还在，
+            # 但缓存的 context 已经死了，拿它 new_page 只会抛 TargetClosedError。
+            await self.close(site_id)
+            entry = None
         if entry is not None:
             return entry[1]
 
         async with self._launch_lock:
             entry = self._entries.get(site_id)
-            if entry is not None:
+            if entry is not None and self._alive(entry[1]):
                 return entry[1]
+            if entry is not None:
+                await self.close(site_id)
             async with self._gate():
                 return await self._launch(site_id, headless)
+
+    @staticmethod
+    def _alive(context: Any) -> bool:
+        """缓存的 context 是否还能用（窗口被关、进程被杀都算不可用）。"""
+
+        try:
+            if context.is_closed():
+                return False
+            browser = context.browser
+            return bool(browser) and browser.is_connected()
+        except Exception:
+            return False
 
     async def _launch(self, site_id: str, headless: Optional[bool]) -> Any:
         try:
@@ -125,7 +144,8 @@ class BrowserManager:
             return
         playwright, context = entry
         try:
-            await asyncio.wait_for(context.close(), timeout=20)
+            if not context.is_closed():
+                await asyncio.wait_for(context.close(), timeout=20)
         except Exception:
             pass
         try:

@@ -178,6 +178,29 @@ class ConfiguredSite:
             pass  # 拦截器绝不能把主流程带崩
 
     # ---------- 登录态 ----------
+    async def _session_ok(self, context: Any) -> bool:
+        """配置了 ``login.verify`` 就必须真的问一次站点。
+
+        cookies 只能证明「扫过码」：boss 在扫码前就发 bst/boot，界面因此显示已登录，
+        真去搜索时站点回 ``当前登录状态已失效``。用 context.request 走同源带 cookie 请求，
+        取 ``path`` 的值和 ``expect`` 比对。没配 verify 时视为通过（沿用旧行为）。
+        """
+
+        rule = self.site.login.verify
+        if rule is None or not (rule.url or "").strip():
+            return True
+        try:
+            resp = await asyncio.wait_for(context.request.get(rule.url), timeout=30)
+            payload = await resp.json()
+        except Exception:
+            return False
+        value = get_first(payload, rule.path) if rule.path else payload
+        if isinstance(value, (dict, list)):
+            return bool(value)
+        if value is None:
+            return False
+        return str(value) == str(rule.expect)
+
     async def check_login(self) -> bool:
         site = self.site
         if not site.login.auth_cookies and not site.login.logged_in_selector:
@@ -186,7 +209,7 @@ class ConfiguredSite:
             context = await self.browser.context(site.id, headless=True)
             cookies = {c["name"]: c.get("value", "") for c in await context.cookies(site.homepage or None)}
             if site.login.auth_cookies and any(cookies.get(name) for name in site.login.auth_cookies):
-                return True
+                return await self._session_ok(context)
             page = await context.new_page()
             try:
                 await page.goto(site.login.url or site.homepage, wait_until="domcontentloaded")
@@ -211,9 +234,11 @@ class ConfiguredSite:
                 deadline = asyncio.get_running_loop().time() + wait
                 while asyncio.get_running_loop().time() < deadline:
                     cookies = {c["name"] for c in await context.cookies(site.homepage or None)}
-                    if not site.login.auth_cookies or any(name in cookies for name in site.login.auth_cookies):
-                        return True
-                    if site.login.logged_in_selector and await page.query_selector(site.login.logged_in_selector):
+                    detected = not site.login.auth_cookies or any(name in cookies for name in site.login.auth_cookies)
+                    if not detected and site.login.logged_in_selector:
+                        detected = bool(await page.query_selector(site.login.logged_in_selector))
+                    # 检测到 cookie 只是第一步，还要站点自己认这个登录态
+                    if detected and await self._session_ok(context):
                         return True
                     await asyncio.sleep(3)
                 return False

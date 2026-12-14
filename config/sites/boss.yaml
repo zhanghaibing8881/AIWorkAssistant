@@ -16,6 +16,12 @@ login:
   logged_out_markers: ["登录/注册", "APP内扫码", "扫码成功"]
   # 未登录访问搜索页会被跳到这些地方，命中即提示先登录，不再空跑
   redirect_markers: ["/web/user", "zhipin.com/login", "security-check", "common/jobpublish"]
+  # boss 没登录也会发 bst/boot 之类 cookie，光看 cookie 会误报「已登录」。
+  # 会话失效时该接口返回 {"code":7,"message":"当前登录状态已失效"}（2026-12 实测）。
+  verify:
+    url: https://www.zhipin.com/wapi/zpuser/wap/getUserInfo.json
+    path: code
+    expect: "0"
   # 人工完成扫码/验证码的最长等待，超时即返回失败，不阻塞其它任务
   wait_seconds: 180
 
@@ -74,6 +80,9 @@ risk:
   http_status: [403, 429]
 
 cities:
+  # 城市码取自 boss 直聘自己的字典接口 https://www.zhipin.com/wapi/zpgeek/common/data/city/site.json
+  # （hotCitySites / siteList / siteGroup / otherCitySites 合计 400 个城市，2026-12 逐条核对）。
+  # 写错的码会静默抓到别的城市，比报错更难发现，所以只能照字典抄、不能凭印象写。
   全国: "100010000"
   北京: "101010100"
   上海: "101020100"

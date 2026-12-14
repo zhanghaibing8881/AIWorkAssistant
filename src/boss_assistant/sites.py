@@ -9,6 +9,15 @@ import yaml
 from pydantic import BaseModel, Field
 
 
+class LoginVerify(BaseModel):
+    """配置化的登录态复检：cookies 只能证明扫过码，不能证明还没失效。"""
+
+    url: str = ""
+    # 从返回 JSON 里取的键路径，留空表示「取到非空内容就算通过」
+    path: str = ""
+    expect: str = "0"
+
+
 class LoginConfig(BaseModel):
     url: str = ""
     auth_cookies: list[str] = Field(default_factory=list)
@@ -16,6 +25,8 @@ class LoginConfig(BaseModel):
     logged_out_markers: list[str] = Field(default_factory=list)
     # 未登录时站点会把搜索页重定向到的地址片段，命中即判定需要登录
     redirect_markers: list[str] = Field(default_factory=list)
+    # 界面写「已登录」而站点实际回「登录状态已失效」是两回事，靠这个复检挡住
+    verify: Optional[LoginVerify] = None
     wait_seconds: int = 180
 
 
