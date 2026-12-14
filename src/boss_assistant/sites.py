@@ -32,12 +32,19 @@ class DomField(BaseModel):
     text: bool = False
     attr: str = ""
     split: str = ""
+    # 属性值是 JSON 时（很多站点把埋点数据塞在 data-* / sensorsdata 里），
+    # 用它取其中的键，避免为每个站点写一段专有 JS。
+    json_key: str = ""
+    # 多个同名子元素（技能标签、福利标签）时收集成列表，而不是只取第一个。
+    all: bool = False
 
 
 class DomRule(BaseModel):
     item: str = ""
     fields: dict[str, DomField] = Field(default_factory=dict)
     link: Optional[DomField] = None
+    # 列表页只有 id、没有可点链接时，用模板补出详情页 URL（支持 {site_job_id}）
+    url_template: str = ""
 
 
 class SearchConfig(BaseModel):

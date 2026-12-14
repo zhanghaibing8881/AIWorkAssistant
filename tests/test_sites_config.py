@@ -47,11 +47,104 @@ def test_every_site_can_be_located_and_has_a_search_entry() -> None:
 def test_url_templates_use_only_declared_placeholders() -> None:
     for site in get_site_registry().all():
         templates = [site.search.url] + ([site.detail.url] if site.detail else [])
+        templates += [site.search.dom.url_template] if site.search.dom else []
         for template in templates:
             if not template:
                 continue
             unknown = _placeholders(template) - ALLOWED_PLACEHOLDERS
             assert not unknown, f"{site.id} 模板含适配器不会填充的占位符 {unknown}：{template}"
+
+
+# ---------------- 2026-12 用真实页面/接口校准过的映射 ----------------
+# 下面这份载荷是从 we.51job.com/api/job/search-pc 抓到的响应裁剪而来（只留用到的键、
+# 缩短 JD），用来锁住字段映射：站点改版导致键名变化时，这个测试会先红，
+# 而不是等界面上悄悄出现一片空字段。
+JOB51_ITEM = {
+    "jobId": "174503009",
+    "jobName": "Java开发工程师",
+    "fullCompanyName": "苏州晶宸企业管理有限公司",
+    "companyName": "苏州晶宸企业管理",
+    "provideSalaryString": "1.2-1.5万",
+    "salary": "1.2-1.5万",
+    "jobAreaString": "苏州",
+    "jobAreaLevelDetail": {
+        "provinceCode": "070000",
+        "provinceString": "江苏省",
+        "cityCode": "070300",
+        "cityString": "苏州",
+        "landMarkString": "工业园区",
+    },
+    "workYearString": "1-3年",
+    "degreeString": "本科",
+    "jobTags": ["1-3年", "本科", "java", "五险一金", "带薪年假"],
+    "jobDescribe": (
+        "岗位职责：\n1. 负责Java相关软件产品的设计、开发与维护\n"
+        "2. 参与系统架构设计与核心模块编码\n3. 编写高质量、可维护的代码，并进行代码审查\n\n"
+        "任职要求：\n1. 熟练掌握Java编程语言，具备良好的编程习惯\n2. 具备1-3年相关项目开发经验"
+    ),
+    "jobHref": "https://jobs.51job.com/suzhou/174503009.html?t=0_0",
+    "jobWelfareCodeDataList": [{"chineseTitle": "五险一金"}, {"chineseTitle": "带薪年假"}],
+}
+
+
+def test_job51_response_mapping_extracts_every_key_field() -> None:
+    from boss_assistant.scraping.mapping import map_fields
+
+    site = get_site_registry().require("job51")
+    rule = next(r for r in site.search.responses if "search-pc" in r.match)
+    got = map_fields(JOB51_ITEM, rule.fields)
+
+    assert got["site_job_id"] == "174503009"
+    assert got["title"] == "Java开发工程师"
+    # 公司名要用全称，简称会让去重指纹和界面展示都对不上
+    assert got["company"] == "苏州晶宸企业管理有限公司"
+    assert got["salary_text"] == "1.2-1.5万"
+    assert got["city"] == "苏州"
+    assert got["district"] == "工业园区"
+    assert got["experience"] == "1-3年"
+    assert got["education"] == "本科"
+    assert got["url"] == "https://jobs.51job.com/suzhou/174503009.html?t=0_0"
+    assert len(got["jd_text"]) > 120, "列表接口自带完整 JD，映射断了就会退化成只抓标题"
+
+
+def test_job51_labels_fall_back_to_welfare_list_without_dicts() -> None:
+    """福利字段是对象数组，只能取 chineseTitle，否则入库会变成一串 dict 文本。"""
+
+    from boss_assistant.scraping.mapping import map_fields
+
+    rule = next(r for r in get_site_registry().require("job51").search.responses if "search-pc" in r.match)
+    got = map_fields({"jobTags": None, "jobWelfareCodeDataList": JOB51_ITEM["jobWelfareCodeDataList"]}, rule.fields)
+    assert got["labels"] == ["五险一金", "带薪年假"]
+
+
+def test_job51_city_codes_match_the_official_dictionary() -> None:
+    """城市码来自 dd_city.json；早先凭印象填的码会把苏州抓成泸州、杭州抓成江苏。"""
+
+    site = get_site_registry().require("job51")
+    expected = {"苏州": "070300", "南京": "070200", "杭州": "080200", "宁波": "080300", "成都": "090200", "广州": "030200"}
+    for name, code in expected.items():
+        assert site.city_code(name) == code, f"{name} 应为 {code}，实为 {site.city_code(name)}"
+
+
+def test_dom_rule_supports_json_attribute_and_multi_element_fields() -> None:
+    """列表卡片没有可点链接时，靠埋点属性里的 JSON 拿职位号——必须配置可表达，不能写死代码。"""
+
+    site = get_site_registry().require("job51")
+    dom = site.search.dom
+    assert dom.item == ".joblist-item"
+    assert dom.url_template.format(site_job_id="123") == "https://jobs.51job.com/all/123.html"
+    ident = dom.fields["site_job_id"]
+    assert (ident.attr, ident.json_key) == ("sensorsdata", "jobId")
+    assert dom.fields["labels"].all is True
+
+
+def test_dom_extractor_js_handles_json_key_and_all() -> None:
+    """_DOM_JS 是字符串里的 JS，改坏了 Python 侧不会报错，只能静态校验关键分支存在。"""
+
+    from boss_assistant.scraping.base import _DOM_JS
+
+    for token in ("f.json_key", "JSON.parse", "f.all", "querySelectorAll"):
+        assert token in _DOM_JS, f"DOM 抽取脚本缺少 {token} 分支"
 
 
 def test_field_mapping_syntax_is_pipe_alternation() -> None:
@@ -62,6 +155,26 @@ def test_field_mapping_syntax_is_pipe_alternation() -> None:
     data = {"x": {"y": 1}, "z": 2}
     assert get_first(data, "x.y | z") == 1
     assert get_first(data, "nope.deep | z") == 2
+
+
+def test_wildcard_path_maps_remaining_keys_over_list() -> None:
+    """`list[*].name` 必须真的逐个元素取 name——以前 * 之后的键被丢掉了。"""
+
+    from boss_assistant.scraping.mapping import get_first, walk
+
+    data = {"list": [{"name": "a", "v": 1}, {"name": "b"}, {}, {"name": None}]}
+    assert get_first(data, "list[*].name") == ["a", "b"]
+    assert get_first(data, "list[*].v") == [1]
+    assert get_first(data, "list[*].missing") is None
+    assert walk(data, "list.0.name") == "a"
+
+
+def test_empty_value_falls_through_to_next_alternative() -> None:
+    from boss_assistant.scraping.mapping import get_first
+
+    assert get_first({"a": None, "b": "x"}, "a | b") == "x"
+    assert get_first({"a": [], "b": "x"}, "a | b") == "x"
+    assert get_first({"a": "", "b": 0}, "a | b") == 0
 
 
 def test_city_aliases_come_from_yaml() -> None:

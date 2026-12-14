@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from typing import Optional
+
 import pytest
 
 from boss_assistant.resume.render import (
@@ -132,3 +134,22 @@ def test_to_docx_writes_a_real_zip_container(tmp_path, rewrite_result: dict, bas
 def test_to_docx_creates_missing_parent(tmp_path, rewrite_result: dict, basic: dict) -> None:
     target = tmp_path / "nested" / "deep" / "resume.docx"
     assert to_docx(render_markdown(rewrite_result, basic=basic), target).exists()
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("6 年", "6 年经验"),   # 事实库里常带单位，不能再补一个「年」
+        ("6", "6年经验"),
+        ("5年以上", "5年以上经验"),
+        ("", None),
+    ],
+)
+def test_contact_line_years_are_not_doubled(rewrite_result: dict, raw: str, expected: Optional[str]) -> None:
+    md = render_markdown(rewrite_result, basic={"name": "张三", "years_experience": raw})
+    contact = md.splitlines()[1] if len(md.splitlines()) > 1 else ""
+    assert "年年" not in md
+    if expected:
+        assert expected in contact
+    else:
+        assert " · " not in contact  # 没有年限就不该挤出半行联系方式

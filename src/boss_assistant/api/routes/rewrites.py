@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from fastapi import APIRouter
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -143,6 +144,15 @@ def preview(rewrite_id: int, session: SessionDep, deliverable: bool = False) -> 
         "markdown": markdown if not deliverable else row.markdown,
         "html": render_html(markdown, title=row.job_title or "简历", hide_audit=deliverable),
     }
+
+
+@router.get("/{rewrite_id}/raw.html")
+def preview_page(rewrite_id: int, session: SessionDep, deliverable: bool = False) -> HTMLResponse:
+    """整页 HTML，供「在新窗口打开」与打印成 PDF 使用（JSON 接口只能喂给内嵌 iframe）。"""
+
+    row = _require(session, rewrite_id)
+    markdown = row.markdown or render_markdown(row.result or {})
+    return HTMLResponse(render_html(markdown, title=row.job_title or "简历", hide_audit=deliverable))
 
 
 @router.delete("/{rewrite_id}")

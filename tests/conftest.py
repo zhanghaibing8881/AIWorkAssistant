@@ -14,6 +14,47 @@ if str(SRC) not in sys.path:
 
 
 @pytest.fixture()
+def client(tmp_path, monkeypatch):
+    """隔离数据目录起 TestClient：测试绝不碰用户真实的 data/。"""
+
+    settings = tmp_path / "settings.yaml"
+    settings.write_text(
+        "\n".join(
+            [
+                "paths:",
+                f"  data_dir: {tmp_path.as_posix()}/data",
+                "server:",
+                "  host: 127.0.0.1",
+                "  port: 8123",
+                "scraping:",
+                "  enabled: false",
+                "logging:",
+                "  api_log: true",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("BOSS_ASSISTANT_CONFIG", str(settings))
+
+    from boss_assistant.config import get_config
+    from boss_assistant.db import dispose
+
+    dispose()
+    get_config(reload=True)
+
+    from fastapi.testclient import TestClient
+
+    from boss_assistant.api.app import create_app
+
+    with TestClient(create_app()) as c:
+        yield c
+
+    dispose()
+    monkeypatch.delenv("BOSS_ASSISTANT_CONFIG", raising=False)
+    get_config(reload=True)
+
+
+@pytest.fixture()
 def profile_raw() -> dict:
     """一份「有 id / 无 id 混合」的最小事实库，覆盖 ensure_ids 的两条分支。"""
 

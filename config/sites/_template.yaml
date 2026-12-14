@@ -10,6 +10,12 @@
 #       items               列表在 JSON 中的路径，支持 "a.b | c.d" 备选
 #       fields.*            每个业务字段 -> JSON 路径，同样支持 "a | b"
 #   search.dom              兜底方案：JSON 拦截失败时按 DOM 抽取
+#       item                单个职位卡片的 CSS 选择器
+#       fields.<键>         selector 支持 "a, b" 备选；text:true 取文本，attr 取属性
+#           json_key        属性值是 JSON 时取其中的键（埋点属性常带职位号）
+#           all: true       同名子元素收集成列表（技能/福利标签）
+#       link                卡片内可点链接：{ selector, attr: href }
+#       url_template        没有可点链接时用 {site_job_id} 拼出详情页 URL
 #   detail.*                详情页取完整 JD
 #   risk                    风控特征，命中即中止本站点任务
 #   cities                  城市名 -> 站点城市码（本地筛选还会二次校验城市）

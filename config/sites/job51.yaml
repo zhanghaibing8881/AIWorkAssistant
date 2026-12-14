@@ -19,32 +19,42 @@ search:
   scroll_to_load: true
   scroll_rounds: 3
   responses:
+    # 2026-12 实测：列表 XHR 为 we.51job.com/api/job/search-pc，
+    # 载荷形如 {status, message, resultbody:{job:{items[], totalCount}}}，
+    # 且 items[] 里直接带 jobDescribe（完整 JD），所以列表抓完通常就不必再补详情。
     - match: "api/job/search-pc"
-      items: "data.jobs | jobs"
-      total: "data.totalRecords | totalRecords"
+      root: "resultbody.job"
+      items: "items"
+      total: "totalCount | totalcount"
       fields:
         site_job_id: "jobId | funcId"
         title: "jobName | realJobName"
-        company: "compName | tcompName"
-        salary_text: "salary | salaryInMonth"
-        city: "jobArea | cityTag"
-        district: "areaCode | jobArea"
-        experience: "workyear"
-        education: "degree"
-        labels: "tags | attrLabels"
-        brief: "jobDesc | intro"
-        industry: "industry"
-        size: "fontsize"
+        company: "fullCompanyName | companyName"
+        salary_text: "provideSalaryString | salary"
+        city: "jobAreaString | jobAreaLevelDetail.cityString"
+        district: "jobAreaLevelDetail.landMarkString | jobAreaLevelDetail.districtString"
+        experience: "workYearString | workYear"
+        education: "degreeString | degree"
+        labels: "jobTags | jobWelfareCodeDataList[*].chineseTitle"
+        brief: "jobDescribe"
+        jd_text: "jobDescribe"
+        url: "jobHref"
+        industry: "industryType1Str | coIndustryAllText"
+        size: "companySizeString"
   dom:
-    item: ".jOBlist .elist, .joblist-inner .j"
+    # 2026-12 实测列表项为 .joblist-item，卡片里没有可点的职位链接
+    # （只有跳企业页的 a.comp），职位号与年限/学历藏在埋点属性 sensorsdata 的 JSON 里。
+    item: ".joblist-item"
+    url_template: "https://jobs.51job.com/all/{site_job_id}.html"
     fields:
-      title: { selector: ".t, .jname", text: true }
-      company: { selector: ".compname, .cname", text: true }
-      salary_text: { selector: ".sal, .money", text: true }
-      district: { selector: ".area, .jobarea", text: true }
-      experience: { selector: ".year", text: true }
-      education: { selector: ".degree", text: true }
-    link: { selector: "a[href*='jobs.51job.com']", attr: "href" }
+      site_job_id: { selector: "[sensorsdata]", attr: "sensorsdata", json_key: "jobId" }
+      title: { selector: ".jname, .job-info", text: true }
+      company: { selector: "a.comp .cname", text: true }
+      salary_text: { selector: ".sal", text: true }
+      city: { selector: ".area", text: true }
+      experience: { selector: "[sensorsdata]", attr: "sensorsdata", json_key: "jobYear" }
+      education: { selector: "[sensorsdata]", attr: "sensorsdata", json_key: "jobDegree" }
+      labels: { selector: ".joblist-item-tags .tag", text: true, all: true }
 
 detail:
   url: "https://jobs.51job.com/all/{site_job_id}.html"
@@ -62,45 +72,48 @@ risk:
   captcha_markers: ["安全验证", "滑动验证", "访问过于频繁"]
   http_status: [403, 429]
 
+# 城市码取自 51job 自己的字典文件（与页面下拉框同源，勿凭记忆手写）：
+#   https://js.51jobcdn.com/in/js/2023/dd/dd_city.json
+# 结构为 items[].items[].{code,value}，同名城市取靠前分组（热门城市 > 字母分组 > 省级）。
+# 换码或加城市时用上面地址核对，写错的码会静默抓到别的城市。
 cities:
   全国: "000000"
   北京: "010000"
   上海: "020000"
-  广州: "030000"
+  广州: "030200"
   深圳: "040000"
-  天津: "080000"
-  石家庄: "510000"
-  太原: "520000"
-  呼和浩特: "530000"
-  沈阳: "120000"
-  大连: "120300"
-  长春: "130000"
-  哈尔滨: "140000"
-  南京: "090000"
-  杭州: "070000"
-  合肥: "110000"
-  福州: "100000"
-  南昌: "210000"
-  济南: "180000"
-  青岛: "180200"
-  郑州: "200000"
-  武汉: "160000"
-  长沙: "190000"
-  佛山: "050000"
-  东莞: "060000"
-  珠海: "040400"
+  天津: "050000"
+  重庆: "060000"
+  南京: "070200"
+  苏州: "070300"
+  无锡: "070400"
+  杭州: "080200"
+  宁波: "080300"
+  成都: "090200"
+  福州: "110200"
+  厦门: "110300"
+  济南: "120200"
+  青岛: "120300"
+  南宁: "140200"
+  合肥: "150200"
+  石家庄: "160200"
+  郑州: "170200"
+  武汉: "180200"
+  长沙: "190200"
+  西安: "200200"
+  太原: "210200"
+  哈尔滨: "220200"
+  沈阳: "230200"
+  大连: "230300"
+  长春: "240200"
+  昆明: "250200"
+  贵阳: "260200"
+  兰州: "270200"
+  呼和浩特: "280200"
+  乌鲁木齐: "310200"
+  佛山: "030600"
+  东莞: "030800"
+  珠海: "030500"
   汕头: "030400"
-  中山: "051500"
-  惠州: "060200"
-  成都: "150000"
-  重庆: "220000"
-  西安: "230000"
-  昆明: "240000"
-  兰州: "250000"
-  乌鲁木齐: "260000"
-  贵阳: "270000"
-  南宁: "280000"
-  苏州: "090500"
-  无锡: "090200"
-  宁波: "070200"
-  厦门: "100400"
+  中山: "030700"
+  惠州: "030300"

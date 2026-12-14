@@ -49,6 +49,17 @@ _DOM_JS = """
       const sel = raw.trim();
       if (!sel) continue;
       let el = null;
+      if (f.all) {
+        const many = Array.from(scope.querySelectorAll(sel)).filter(n => n !== scope);
+        if (many.length) {
+          const vals = many.map(n => {
+            let v = f.attr ? (n.getAttribute(f.attr) || '') : (f.text ? (n.innerText || n.textContent) : n.textContent);
+            return (v || '').replace(/\\u00a0/g, ' ').trim();
+          }).filter(Boolean);
+          if (vals.length) return vals;
+        }
+        continue;
+      }
       if (scope.matches && scope.matches(sel)) el = scope;
       else el = scope.querySelector(sel);
       if (!el) continue;
@@ -57,6 +68,15 @@ _DOM_JS = """
       else if (f.text) val = el.innerText || el.textContent || '';
       else val = el.textContent || '';
       val = (val || '').replace(/\\u00a0/g, ' ').trim();
+      if (val && f.json_key) {
+        try {
+          const parsed = JSON.parse(val);
+          val = parsed && parsed[f.json_key] !== undefined && parsed[f.json_key] !== null
+            ? String(parsed[f.json_key]) : '';
+        } catch (e) {
+          val = '';
+        }
+      }
       if (val) return f.split ? val.split(f.split).map(s => s.trim()).filter(Boolean) : val;
     }
     return '';
@@ -364,8 +384,14 @@ class ConfiguredSite:
             },
         )
         out = []
+        template = (dom.url_template or "").strip()
         for record in payload or []:
             record = {k: v for k, v in record.items() if v not in (None, "", [])}
+            # 列表页给不出可点链接时按模板补 URL，下游详情抓取只认 url/site_job_id
+            if template and not record.get("url"):
+                ident = str(record.get("site_job_id") or "")
+                if ident:
+                    record["url"] = template.replace("{site_job_id}", ident)
             if record:
                 out.append(_normalize_record(record, urlparse(page.url).netloc))
         return out

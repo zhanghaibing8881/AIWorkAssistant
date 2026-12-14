@@ -33,32 +33,38 @@ def walk(obj: Any, path: str) -> Any:
 
     if not path:
         return _MISSING
-    node = obj
-    for token in _tokenize(path):
-        if node is None:
+    return _walk(obj, _tokenize(path))
+
+
+def _walk(node: Any, tokens: list[str]) -> Any:
+    if not tokens:
+        return node
+    if node is None:
+        return _MISSING
+    token, rest = tokens[0], tokens[1:]
+    if token == "*":
+        if not isinstance(node, list):
             return _MISSING
-        if token == "*":
-            if not isinstance(node, list):
-                return _MISSING
-            continue
-        if isinstance(node, dict):
-            if token in node:
-                node = node[token]
-                continue
+        # 通配之后还要继续往下取键，并把每个元素的结果收成列表
+        collected = []
+        for element in node:
+            value = _walk(element, rest)
+            if value is not _MISSING and not _is_empty(value):
+                collected.append(value)
+        return collected or _MISSING
+    if isinstance(node, dict):
+        if token not in node:
             return _MISSING
-        if isinstance(node, list):
-            if token == "*":
-                continue
-            try:
-                node = node[int(token)]
-                continue
-            except (ValueError, IndexError):
-                return _MISSING
-        attr = getattr(node, token, _MISSING)
-        if attr is _MISSING:
+        return _walk(node[token], rest)
+    if isinstance(node, list):
+        try:
+            return _walk(node[int(token)], rest)
+        except (ValueError, IndexError):
             return _MISSING
-        node = attr
-    return node
+    attr = getattr(node, token, _MISSING)
+    if attr is _MISSING:
+        return _MISSING
+    return _walk(attr, rest)
 
 
 def _is_empty(value: Any) -> bool:

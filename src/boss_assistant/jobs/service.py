@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
@@ -47,8 +48,13 @@ def _as_text(value: Any) -> str:
     return "" if value is None else str(value).strip()
 
 
-def fingerprint(job: Job) -> str:
-    base = f"{job.site}|{job.site_job_id}|{job.title}|{job.company}"
+def fingerprint(job: Job | dict[str, Any]) -> str:
+    """职位去重指纹。允许传尚未落库的字段字典——站点没给稳定 id 时靠它兜底。"""
+
+    def field(name: str) -> str:
+        return _as_text(job[name] if isinstance(job, dict) else getattr(job, name, ""))
+
+    base = f"{field('site')}|{field('site_job_id')}|{field('title')}|{field('company')}"
     return hashlib.sha1(base.encode("utf-8")).hexdigest()[:16]
 
 
@@ -74,20 +80,25 @@ def upsert_jobs(session: Session, site: str, records: list[dict[str, Any]], *, s
         if not title:
             continue
         site_job_id = _as_text(record.get("site_job_id") or record.get("url"))
-        job = session.scalar(select(Job).where(Job.site == site, Job.site_job_id == site_job_id)) if site_job_id else None
-        if job is None and site_job_id:
-            job = session.scalar(select(Job).where(Job.site == site, Job.url == _as_text(record.get("url"))))
+        url = _as_text(record.get("url"))
+        company = _as_text(record.get("company"))[:255]
+        # 站点没给稳定 id（手工粘贴、部分 DOM 适配）时以指纹充当 id，避免同一份 JD 反复入库
+        fallback_id = fingerprint({"site": site, "site_job_id": "", "title": title, "company": company})
+        job = session.scalar(select(Job).where(Job.site == site, Job.site_job_id == (site_job_id or fallback_id)))
+        # url 为空时绝不能拿去匹配：否则整站没有链接的记录会全部命中同一行并互相覆盖
+        if job is None and url:
+            job = session.scalar(select(Job).where(Job.site == site, Job.url == url))
         salary = parse_salary(record.get("salary_text"))
         labels = record.get("labels")
         labels = [str(v) for v in labels] if isinstance(labels, (list, tuple)) else ([str(labels)] if labels else [])
         jd_text = _as_text(record.get("jd_text")) or _as_text(record.get("brief"))
 
         if job is None:
-            job = Job(site=site, site_job_id=site_job_id or fingerprint({"site": site, "site_job_id": "", "title": title, "company": _as_text(record.get('company'))}))
+            job = Job(site=site, site_job_id=site_job_id or fallback_id)
             session.add(job)
             created += 1
         job.title = title[:255]
-        job.company = _as_text(record.get("company"))[:255]
+        job.company = company
         job.salary_text = _as_text(record.get("salary_text"))[:64]
         if salary.available:
             job.salary_min = salary.min_monthly
@@ -101,7 +112,7 @@ def upsert_jobs(session: Session, site: str, records: list[dict[str, Any]], *, s
         job.brief = _as_text(record.get("brief"))
         if jd_text and (not job.jd_text or len(jd_text) > len(job.jd_text)):
             job.jd_text = jd_text
-        job.url = _as_text(record.get("url"))[:512]
+        job.url = url[:512]
         raw = record.get("_raw") if isinstance(record.get("_raw"), dict) else {k: v for k, v in record.items() if not str(k).startswith("_")}
         job.raw = raw or job.raw or {}
         job.source = job.source or source
@@ -156,9 +167,17 @@ class SearchWorker:
 
     # ---------- 队列 ----------
     async def _loop(self) -> None:
-        self._recover_orphans()
+        logger = logging.getLogger("boss_assistant")
+        try:
+            self._recover_orphans()
+        except Exception:
+            logger.exception("回收中断的抓取任务失败，队列继续")
         while not self._stopping:
-            run_id = self._next_queued()
+            try:
+                run_id = self._next_queued()
+            except Exception:
+                logger.exception("读取抓取队列失败，3 秒后重试")
+                run_id = None
             if run_id is None:
                 self._wake.clear()
                 try:
@@ -171,7 +190,20 @@ class SearchWorker:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # 兜底：任何异常都不能让 worker 退出
-                self._mark_failed(run_id, f"{type(exc).__name__}: {exc}")
+                logger.exception("抓取任务 run=%s 异常", run_id)
+                self._fail_quietly(run_id, f"{type(exc).__name__}: {exc}")
+
+    def _fail_quietly(self, run_id: int, message: str, stage: str = "failed") -> None:
+        """标记失败，且自身绝不再抛异常。
+
+        以前这里用 ``_mark_failed`` 直接抛：标记失败这一步自己出错（时间戳时区不匹配），
+        就会把整个 worker 协程带走，界面上一条「执行中」永久卡住、后面的全排队不动。
+        """
+
+        try:
+            self._mark_failed(run_id, message, stage=stage)
+        except Exception:
+            logging.getLogger("boss_assistant").exception("标记抓取任务 run=%s 失败时再次出错", run_id)
 
     def _recover_orphans(self) -> None:
         """进程崩溃留下的 running 记录标成 failed，不让它们永远卡在「执行中」。"""
@@ -192,13 +224,13 @@ class SearchWorker:
             )
             return row.id if row else None
 
-    def _mark_failed(self, run_id: int, message: str) -> None:
+    def _mark_failed(self, run_id: int, message: str, stage: str = "failed") -> None:
         with new_session() as session:
             row = session.get(SearchRun, run_id)
             if row is None:
                 return
             row.status = "failed"
-            row.stage = "failed"
+            row.stage = stage
             row.message = message[:2000]
             row.finished_at = utcnow()
             row.elapsed_ms = int((row.finished_at - row.started_at).total_seconds() * 1000) if row.started_at else 0
@@ -259,7 +291,18 @@ class SearchWorker:
                 raise ScrapeError(f"抓取超时（看门狗 {self.cfg.scraping.site_timeout_s}s）") from exc
 
             if not records:
-                self._stage(run_id, "empty", "；".join(stats.get("warnings") or []) or "未抓到职位数据")
+                # 一条都没抓到就是失败：多半是登录态失效或站点改版，需要人来处理。
+                # 标成「完成」还顺手把站点记成已登录、清空错误，会把界面和排查方向全带偏。
+                detail = "；".join(stats.get("warnings") or []) or "未抓到职位数据"
+                with new_session() as session:
+                    run = session.get(SearchRun, run_id)
+                    run.pages = int(stats.get("pages") or 0)
+                    run.found = 0
+                    run.stored = 0
+                    run.params = {**(run.params or {}), "stats": stats}
+                    session.commit()
+                self._mark_failed(run_id, detail, stage="empty")
+                return
 
             with new_session() as session:
                 found, created = upsert_jobs(session, site, records)
@@ -271,8 +314,12 @@ class SearchWorker:
                 set_site_state(session, site, last_error="", checked_at=utcnow())
                 session.commit()
 
-            if self.cfg.scraping.detail_fetch and records:
-                await self._enrich_details(run_id, site, adapters, int(params.get("detail_limit") or self.cfg.scraping.detail_limit))
+            # detail_limit=0 是「只入库、不补详情」的显式意图，不能被默认值吞掉
+            raw_limit = params.get("detail_limit")
+            limit = int(self.cfg.scraping.detail_limit if raw_limit is None else raw_limit)
+            enriched = 0
+            if self.cfg.scraping.detail_fetch and records and limit > 0:
+                enriched = await self._enrich_details(run_id, site, adapters, limit)
 
             with new_session() as session:
                 run = session.get(SearchRun, run_id)
@@ -280,17 +327,19 @@ class SearchWorker:
                 run.stage = "done"
                 run.finished_at = utcnow()
                 run.elapsed_ms = int((run.finished_at - started).total_seconds() * 1000)
+                # 收尾必须改写进度文案，否则界面上「完成」还挂着「正在补抓…」
+                run.message = f"抓到 {found} 条，新增 {created} 条" + (f"，补全详情 {enriched} 条" if enriched else "")
                 set_site_state(session, site, logged_in=True, checked_at=utcnow())
                 session.commit()
         except (LoginRequired, RiskControl) as exc:
             with new_session() as session:
                 set_site_state(session, site, logged_in=False, last_error=str(exc)[:2000], checked_at=utcnow())
                 session.commit()
-            self._mark_failed(run_id, str(exc))
+            self._fail_quietly(run_id, str(exc))
         finally:
             self.active_run = None
 
-    async def _enrich_details(self, run_id: int, site: str, adapters: Any, limit: int) -> None:
+    async def _enrich_details(self, run_id: int, site: str, adapters: Any, limit: int) -> int:
         from ..scraping import ScrapeError
 
         self._stage(run_id, "detail", f"正在补抓前 {limit} 条职位详情…")
@@ -302,13 +351,23 @@ class SearchWorker:
                 .limit(limit)
             ).all()
             targets = [(r.id, r.site_job_id, r.url) for r in rows]
+        if not targets:
+            return 0
 
+        enriched = 0
         for job_id, site_job_id, url in targets:
             try:
-                detail = await adapters.fetch_detail(site, {"site_job_id": site_job_id, "url": url})
+                # 单条详情也套硬超时：卡住会连带整条队列停摆
+                detail = await asyncio.wait_for(
+                    adapters.fetch_detail(site, {"site_job_id": site_job_id, "url": url}),
+                    timeout=self.cfg.scraping.site_timeout_s,
+                )
+            except asyncio.TimeoutError:
+                self._stage(run_id, "detail", f"详情抓取超时（>{self.cfg.scraping.site_timeout_s}s），跳过剩余")
+                return enriched
             except ScrapeError as exc:
                 self._stage(run_id, "detail", f"详情抓取中断：{exc}")
-                return
+                return enriched
             except Exception as exc:
                 detail = {"_error": str(exc)}
             if not detail or detail.get("_error"):
@@ -327,6 +386,8 @@ class SearchWorker:
                 job.has_detail = True
                 job.updated_at = utcnow()
                 session.commit()
+                enriched += 1
+        return enriched
 
 
 def func_is_short(job_cls: Any) -> Any:
@@ -363,7 +424,8 @@ def enqueue_search(
             stage="queued",
             params={
                 "pages": pages or cfg.scraping.max_pages,
-                "detail_limit": detail_limit or cfg.scraping.detail_limit,
+                # 0 表示显式不要补详情，只有 None 才回落到全局配置
+                "detail_limit": cfg.scraping.detail_limit if detail_limit is None else detail_limit,
                 "force": force,
             },
         )

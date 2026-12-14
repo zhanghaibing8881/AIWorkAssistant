@@ -1453,7 +1453,7 @@ async function showRewrite(rewriteId) {
   box.appendChild(frame);
   const link = $('#exp-open');
   link.hidden = false;
-  link.href = `/api/rewrites/${rewriteId}/preview?deliverable=${$('#exp-deliverable').checked ? 'true' : 'false'}`;
+  link.href = `/api/rewrites/${rewriteId}/raw.html${query({ deliverable: $('#exp-deliverable').checked ? 'true' : 'false' })}`;
   $('#exp-docx').disabled = $('#exp-pdf').disabled = $('#exp-md').disabled = $('#exp-html').disabled = false;
   await loadHistory();
   return data;

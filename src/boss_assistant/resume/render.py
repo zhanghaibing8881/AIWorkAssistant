@@ -35,6 +35,15 @@ def _refs(unit: Any) -> str:
     return f" `[{', '.join(str(r) for r in refs)}]`" if refs else ""
 
 
+def _years_label(value: Any) -> str:
+    """把事实里的年限拼成「6 年经验」，避免出现「6 年年经验」。"""
+
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    return (text if "年" in text else f"{text}年") + "经验"
+
+
 def render_markdown(result: dict[str, Any], *, basic: Optional[dict[str, Any]] = None, audit: Optional[dict[str, Any]] = None) -> str:
     basic = basic or {}
     lines: list[str] = []
@@ -42,7 +51,12 @@ def render_markdown(result: dict[str, Any], *, basic: Optional[dict[str, Any]] =
     if name:
         lines.append(f"# {name}")
     contact = " · ".join(
-        str(v) for v in (basic.get("phone"), basic.get("email"), basic.get("city"), basic.get("years_experience") and f"{basic['years_experience']}年经验") if v
+        str(v) for v in (
+            basic.get("phone"),
+            basic.get("email"),
+            basic.get("city"),
+            _years_label(basic.get("years_experience")),
+        ) if v
     )
     if contact:
         lines.append(contact)
