@@ -75,3 +75,93 @@ def test_probe_without_path_accepts_any_non_empty_payload() -> None:
     adapter = ConfiguredSite(_site(LoginVerify(url="https://www.zhipin.com/wapi/me")))
     assert asyncio.run(adapter._session_ok(_Context({"zpData": {"name": "张三"}}))) is True
     assert asyncio.run(adapter._session_ok(_Context({}))) is False
+
+
+class _Page:
+    def __init__(self) -> None:
+        self.goto_urls: list[str] = []
+        self.closed = False
+
+    async def goto(self, url: str, **_: object) -> None:
+        self.goto_urls.append(url)
+
+    async def query_selector(self, _: str) -> None:
+        return None
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+class _OpenContext:
+    """带页面的 context 替身：任何 new_page 都被记下来，用来证明后台复检不会跳页面。"""
+
+    def __init__(self, cookies: list[dict], payload: object = None) -> None:
+        self._cookies = cookies
+        self.request = _Request(payload)
+        self.pages: list[_Page] = []
+        self.opened = 0
+
+    async def cookies(self, _: object) -> list[dict]:
+        return self._cookies
+
+    async def new_page(self) -> _Page:
+        self.opened += 1
+        page = _Page()
+        self.pages.append(page)
+        return page
+
+
+class _Lock:
+    async def __aenter__(self) -> None:
+        return None
+
+    async def __aexit__(self, *_exc: object) -> bool:
+        return False
+
+
+class _Browser:
+    def __init__(self, context: _OpenContext) -> None:
+        self.context_obj = context
+
+    def lock(self, _: str) -> _Lock:
+        return _Lock()
+
+    async def context(self, _: str, headless: bool = True) -> _OpenContext:
+        return self.context_obj
+
+
+def _adapter(context: _OpenContext, verify: LoginVerify | None) -> ConfiguredSite:
+    site = _site(verify)
+    return ConfiguredSite(site, browser=_Browser(context))  # type: ignore[arg-type]
+
+
+def test_background_check_never_navigates_the_login_page() -> None:
+    """真实事故：轮询复检时 check_login 新开一页跳 login.url，把用户正在扫的二维码刷掉，
+    表现就是「登录界面一直闪烁、没法扫」。有 cookie 判据就必须只查 cookie 和会话接口。"""
+
+    verify = LoginVerify(url="https://www.zhipin.com/wapi/x", path="code", expect="0")
+    empty = _OpenContext([])
+    assert asyncio.run(_adapter(empty, verify).check_login()) is False
+    assert empty.opened == 0, "复检不该新建页面"
+
+    stale = _OpenContext([{"name": "bst", "value": "x"}], {"code": 7})
+    assert asyncio.run(_adapter(stale, verify).check_login()) is False
+    assert stale.opened == 0
+
+    good = _OpenContext([{"name": "bst", "value": "x"}], {"code": 0})
+    assert asyncio.run(_adapter(good, verify).check_login()) is True
+    assert good.opened == 0
+
+
+def test_login_flow_reuses_the_open_tab_and_keeps_it_open() -> None:
+    """新开一页会挤掉二维码，超时后关掉唯一一页会让窗口变空白——两种都是「闪一下就没」。"""
+
+    verify = LoginVerify(url="https://www.zhipin.com/wapi/x", path="code", expect="0")
+    context = _OpenContext([{"name": "bst", "value": "x"}], {"code": 0})
+    existing = _Page()
+    context.pages.append(existing)
+    adapter = _adapter(context, verify)
+    assert asyncio.run(adapter.ensure_login(timeout_s=30)) is True
+    assert context.opened == 0, "已有标签页时必须复用"
+    assert existing.closed is False, "登录成功后也不能关掉用户的页面"
+    assert existing.goto_urls == [adapter.site.login.url]

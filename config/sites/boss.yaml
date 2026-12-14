@@ -22,8 +22,9 @@ login:
     url: https://www.zhipin.com/wapi/zpuser/wap/getUserInfo.json
     path: code
     expect: "0"
-  # 人工完成扫码/验证码的最长等待，超时即返回失败，不阻塞其它任务
-  wait_seconds: 180
+  # 人工完成扫码/验证码的最长等待，超时即返回失败，不阻塞其它任务。
+  # 手机端确认 + 页面回跳通常要一分多钟，这里按 5 分钟留足余量。
+  wait_seconds: 300
 
 search:
   url: "https://www.zhipin.com/web/geek/job?query={keyword}&city={city}&page={page}"

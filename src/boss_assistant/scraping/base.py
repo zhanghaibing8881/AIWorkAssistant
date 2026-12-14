@@ -208,14 +208,16 @@ class ConfiguredSite:
         async with self.browser.lock(site.id):
             context = await self.browser.context(site.id, headless=True)
             cookies = {c["name"]: c.get("value", "") for c in await context.cookies(site.homepage or None)}
-            if site.login.auth_cookies and any(cookies.get(name) for name in site.login.auth_cookies):
+            if site.login.auth_cookies:
+                # 有 cookie 判据的站点绝不新建页面跳一次：后台复检（界面轮询、脚本轮询）
+                # 一跳转就把用户正在扫的二维码刷没，实测 20 秒一次的检查让登录页一直闪烁。
+                if not any(cookies.get(name) for name in site.login.auth_cookies):
+                    return False
                 return await self._session_ok(context)
             page = await context.new_page()
             try:
                 await page.goto(site.login.url or site.homepage, wait_until="domcontentloaded")
-                if site.login.logged_in_selector:
-                    return bool(await page.query_selector(site.login.logged_in_selector))
-                return False
+                return bool(await page.query_selector(site.login.logged_in_selector))
             except Exception:
                 return False
             finally:
@@ -228,22 +230,21 @@ class ConfiguredSite:
         wait = timeout_s or site.login.wait_seconds or 180
         async with self.browser.lock(site.id):
             context = await self.browser.context(site.id, headless=False)
-            page = await context.new_page()
-            try:
-                await page.goto(site.login.url or site.homepage, wait_until="domcontentloaded")
-                deadline = asyncio.get_running_loop().time() + wait
-                while asyncio.get_running_loop().time() < deadline:
-                    cookies = {c["name"] for c in await context.cookies(site.homepage or None)}
-                    detected = not site.login.auth_cookies or any(name in cookies for name in site.login.auth_cookies)
-                    if not detected and site.login.logged_in_selector:
-                        detected = bool(await page.query_selector(site.login.logged_in_selector))
-                    # 检测到 cookie 只是第一步，还要站点自己认这个登录态
-                    if detected and await self._session_ok(context):
-                        return True
-                    await asyncio.sleep(3)
-                return False
-            finally:
-                await page.close()
+            # 复用已有标签页而不是新开一页，超时后也不关掉它：新开页面会把用户正在扫的二维码
+            # 挤到后面，关掉唯一一页则让窗口变成空白，两种表现都是「界面闪一下、没法扫」。
+            page = context.pages[0] if context.pages else await context.new_page()
+            await page.goto(site.login.url or site.homepage, wait_until="domcontentloaded")
+            deadline = asyncio.get_running_loop().time() + wait
+            while asyncio.get_running_loop().time() < deadline:
+                cookies = {c["name"] for c in await context.cookies(site.homepage or None)}
+                detected = not site.login.auth_cookies or any(name in cookies for name in site.login.auth_cookies)
+                if not detected and site.login.logged_in_selector:
+                    detected = bool(await page.query_selector(site.login.logged_in_selector))
+                # 检测到 cookie 只是第一步，还要站点自己认这个登录态
+                if detected and await self._session_ok(context):
+                    return True
+                await asyncio.sleep(3)
+            return False
 
     # ---------- 诊断 ----------
     async def _page_snippet(self, page: Any, limit: int = 400) -> str:
