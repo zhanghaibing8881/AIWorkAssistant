@@ -303,12 +303,23 @@ def _strip_md(text: str) -> str:
     return text.strip()
 
 
-async def to_pdf(markdown_text: str, target: str | Path, *, title: str = "简历", timeout_s: int = 90) -> Path:
-    """用 Chromium 打印 PDF；失败时抛 ``ExportError`` 而不是静默降级。"""
+async def to_pdf(
+    markdown_text: str,
+    target: str | Path,
+    *,
+    title: str = "简历",
+    timeout_s: int = 90,
+    hide_audit: bool = False,
+) -> Path:
+    """用 Chromium 打印 PDF；失败时抛 ``ExportError`` 而不是静默降级。
+
+    ``hide_audit`` 默认关闭：调用方（``export_rewrite``）已经决定过这份正文是投递版还是
+    核对版，这里再剥一次会让核对版丢掉溯源角标，两份 PDF 变成同一个文件。
+    """
 
     path = Path(target)
     path.parent.mkdir(parents=True, exist_ok=True)
-    page_html = render_html(markdown_text, title=title)
+    page_html = render_html(markdown_text, title=title, hide_audit=hide_audit)
     try:
         from playwright.async_api import async_playwright
     except ImportError as exc:
@@ -338,7 +349,7 @@ async def export_rewrite(row: Any, fmt: str, *, out_dir: Path, deliverable: bool
     fmt = (fmt or "md").lower()
     stamp = row.created_at.strftime("%Y%m%d-%H%M") if getattr(row, "created_at", None) else "latest"
     safe_title = re.sub(r"[^\w\u4e00-\u9fff\-]+", "_", row.job_title or "resume")[:40]
-    stem = f"{safe_title}-{stamp}"
+    stem = f"{safe_title}-{stamp}" if deliverable else f"{safe_title}-{stamp}-核对版"
     markdown_text = row.markdown or render_markdown(row.result or {})
     body = html_without_audit(markdown_text) if deliverable else markdown_text
     out_dir.mkdir(parents=True, exist_ok=True)

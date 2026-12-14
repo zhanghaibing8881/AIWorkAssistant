@@ -167,3 +167,106 @@ def test_contact_line_years_are_not_doubled(rewrite_result: dict, raw: str, expe
         assert expected in contact
     else:
         assert " · " not in contact  # 没有年限就不该挤出半行联系方式
+
+
+def test_export_keeps_the_two_versions_apart(rewrite_result: dict, basic: dict, audit: dict, tmp_path) -> None:
+    """同名会互相覆盖：投递版写完再导核对版，用户拿到的其实是同一份。"""
+
+    import asyncio
+    from datetime import datetime, timezone
+
+    from boss_assistant.resume.render import export_rewrite, render_markdown
+
+    class _Row:
+        created_at = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+        job_title = "后端开发工程师"
+        result = rewrite_result
+
+        def __init__(self, md: str) -> None:
+            self.markdown = md
+
+    md = render_markdown(rewrite_result, basic=basic, audit=audit)
+    row = _Row(md)
+    deliver = asyncio.run(export_rewrite(row, "md", out_dir=tmp_path, deliverable=True))
+    review = asyncio.run(export_rewrite(row, "md", out_dir=tmp_path, deliverable=False))
+    assert deliver.name != review.name, (deliver.name, review.name)
+    assert "核对版" in review.name
+    assert "`[" not in deliver.read_text(encoding="utf-8")
+    assert "[skill-1]" in review.read_text(encoding="utf-8")
+
+
+def test_export_docx_keeps_markers_only_in_review(rewrite_result: dict, basic: dict, audit: dict, tmp_path) -> None:
+    import asyncio
+    from datetime import datetime, timezone
+
+    from boss_assistant.resume.render import export_rewrite, render_markdown
+
+    class _Row:
+        created_at = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+        job_title = "后端开发工程师"
+        result = rewrite_result
+        markdown = render_markdown(rewrite_result, basic=basic, audit=audit)
+
+    from docx import Document
+
+    def text_of(path) -> str:
+        return "\n".join(p.text for p in Document(path).paragraphs)
+
+    deliver = asyncio.run(export_rewrite(_Row(), "docx", out_dir=tmp_path, deliverable=True))
+    review = asyncio.run(export_rewrite(_Row(), "docx", out_dir=tmp_path, deliverable=False))
+    assert "[skill-1]" not in text_of(deliver), text_of(deliver)
+    assert "[skill-1]" in text_of(review)
+
+
+def test_to_pdf_honours_the_version_it_was_given(tmp_path, monkeypatch) -> None:
+    """真实缺陷：to_pdf 里 render_html 默认 hide_audit=True，核对版也被剥干净，
+    于是投递版与核对版导出成同一个文件。"""
+
+    import asyncio
+    import sys
+    import types
+    from pathlib import Path
+
+    from boss_assistant.resume.render import to_pdf
+
+    captured: dict[str, str] = {}
+
+    class _Page:
+        async def set_content(self, html: str, **_kw) -> None:
+            captured["html"] = html
+
+        async def pdf(self, path: str, **_kw) -> None:
+            Path(path).write_bytes(b"%PDF-1.4 stub")
+
+    class _Browser:
+        async def new_page(self) -> _Page:
+            return _Page()
+
+        async def close(self) -> None:
+            return None
+
+    class _Playwright:
+        chromium = None
+
+        async def __aenter__(self):
+            outer = self
+
+            class _Chromium:
+                async def launch(self, **_kw) -> _Browser:
+                    return _Browser()
+
+            outer.chromium = _Chromium()
+            return self
+
+        async def __aexit__(self, *_exc) -> bool:
+            return False
+
+    fake = types.ModuleType("playwright.async_api")
+    fake.async_playwright = lambda: _Playwright()
+    monkeypatch.setitem(sys.modules, "playwright.async_api", fake)
+
+    md = "- Python（6 年） `[skill-1]`\n\n## 待补充（不会出现在投递版简历里）\n\n- 缺 Java 经验\n"
+    asyncio.run(to_pdf(md, tmp_path / "review.pdf", hide_audit=False))
+    assert "[skill-1]" in captured["html"] and "待补充" in captured["html"]
+    asyncio.run(to_pdf(md, tmp_path / "deliver.pdf", hide_audit=True))
+    assert "[skill-1]" not in captured["html"] and "待补充" not in captured["html"]
