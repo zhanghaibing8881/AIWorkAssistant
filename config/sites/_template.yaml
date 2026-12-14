@@ -1,0 +1,73 @@
+# 新增站点模板：复制本文件为 <site_id>.yaml 并填写即可被自动发现注册，
+# 无需改动任何 Python 代码。这也是本项目「换站点/改版只改配置」的约定。
+#
+# 字段速查
+#   login.auth_cookies      判定登录态的 cookie 名列表
+#   login.logged_in_selector 页面上出现即视为已登录的 CSS 选择器
+#   search.url              支持占位符 {keyword} {city} {page}
+#   search.responses[]      优先方案：拦截页面自身发出的 JSON 接口
+#       match               响应 URL 的正则/子串
+#       items               列表在 JSON 中的路径，支持 "a.b | c.d" 备选
+#       fields.*            每个业务字段 -> JSON 路径，同样支持 "a | b"
+#   search.dom              兜底方案：JSON 拦截失败时按 DOM 抽取
+#   detail.*                详情页取完整 JD
+#   risk                    风控特征，命中即中止本站点任务
+#   cities                  城市名 -> 站点城市码（本地筛选还会二次校验城市）
+#
+# 默认 disabled，避免误抓一个没验证过的站点。
+
+id: example
+name: 示例站点（默认关闭）
+enabled: false
+homepage: https://example.com
+locale: zh-CN
+
+login:
+  url: https://example.com/login
+  auth_cookies: [session]
+  logged_in_selector: ".job-list"
+  logged_out_markers: ["登录"]
+  # 未登录时被重定向到这些地址片段 → 直接报「请先登录」，不浪费抓取轮次
+  redirect_markers: ["/login"]
+  wait_seconds: 180
+
+search:
+  url: "https://example.com/search?kw={keyword}&city={city}&page={page}"
+  scroll_to_load: false
+  scroll_rounds: 2
+  responses:
+    - match: "/api/search"
+      items: "data.list"
+      total: "data.total"
+      fields:
+        site_job_id: id
+        title: title
+        company: company
+        salary_text: salary
+        city: city
+        district: district
+        experience: experience
+        education: education
+        labels: tags
+        brief: summary
+  dom:
+    item: ".job-item"
+    fields:
+      title: { selector: ".title", text: true }
+      company: { selector: ".company", text: true }
+      salary_text: { selector: ".salary", text: true }
+    link: { selector: "a", attr: "href" }
+
+detail:
+  url: "https://example.com/job/{site_job_id}"
+  dom:
+    jd_text: { selector: ".job-desc", text: true }
+
+risk:
+  captcha_markers: ["验证码"]
+  http_status: [403, 429]
+
+cities:
+  全国: ""
+  北京: "beijing"
+  上海: "shanghai"

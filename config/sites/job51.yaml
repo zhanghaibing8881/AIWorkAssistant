@@ -1,0 +1,106 @@
+# 前程无忧 51job 站点适配配置
+
+id: job51
+name: 前程无忧(51job)
+enabled: true
+homepage: https://www.51job.com
+locale: zh-CN
+
+login:
+  url: https://passport.51job.com/login
+  auth_cookies: [id555, _51jobcity, dcode, lt]
+  logged_in_selector: ".shadow, .search-box"
+  logged_out_markers: ["手机号登录", "扫码登录"]
+  redirect_markers: ["passport.51job.com", "/login"]
+  wait_seconds: 180
+
+search:
+  url: "https://we.51job.com/pc/search?keyword={keyword}&searchType=2&sortType=0&jobArea={city}&page={page}"
+  scroll_to_load: true
+  scroll_rounds: 3
+  responses:
+    - match: "api/job/search-pc"
+      items: "data.jobs | jobs"
+      total: "data.totalRecords | totalRecords"
+      fields:
+        site_job_id: "jobId | funcId"
+        title: "jobName | realJobName"
+        company: "compName | tcompName"
+        salary_text: "salary | salaryInMonth"
+        city: "jobArea | cityTag"
+        district: "areaCode | jobArea"
+        experience: "workyear"
+        education: "degree"
+        labels: "tags | attrLabels"
+        brief: "jobDesc | intro"
+        industry: "industry"
+        size: "fontsize"
+  dom:
+    item: ".jOBlist .elist, .joblist-inner .j"
+    fields:
+      title: { selector: ".t, .jname", text: true }
+      company: { selector: ".compname, .cname", text: true }
+      salary_text: { selector: ".sal, .money", text: true }
+      district: { selector: ".area, .jobarea", text: true }
+      experience: { selector: ".year", text: true }
+      education: { selector: ".degree", text: true }
+    link: { selector: "a[href*='jobs.51job.com']", attr: "href" }
+
+detail:
+  url: "https://jobs.51job.com/all/{site_job_id}.html"
+  responses:
+    - match: "api/job/detail/get-job-detail"
+      root: "data"
+      fields:
+        jd_text: "jobDesc | detail | jobContent"
+        company: "compIntro | compName"
+  dom:
+    jd_text: { selector: ".job-detail-section, .cjob-detail, div[class*=job-desc]", text: true }
+    company: { selector: ".company-title .name, .cmsg h2", text: true }
+
+risk:
+  captcha_markers: ["安全验证", "滑动验证", "访问过于频繁"]
+  http_status: [403, 429]
+
+cities:
+  全国: "000000"
+  北京: "010000"
+  上海: "020000"
+  广州: "030000"
+  深圳: "040000"
+  天津: "080000"
+  石家庄: "510000"
+  太原: "520000"
+  呼和浩特: "530000"
+  沈阳: "120000"
+  大连: "120300"
+  长春: "130000"
+  哈尔滨: "140000"
+  南京: "090000"
+  杭州: "070000"
+  合肥: "110000"
+  福州: "100000"
+  南昌: "210000"
+  济南: "180000"
+  青岛: "180200"
+  郑州: "200000"
+  武汉: "160000"
+  长沙: "190000"
+  佛山: "050000"
+  东莞: "060000"
+  珠海: "040400"
+  汕头: "030400"
+  中山: "051500"
+  惠州: "060200"
+  成都: "150000"
+  重庆: "220000"
+  西安: "230000"
+  昆明: "240000"
+  兰州: "250000"
+  乌鲁木齐: "260000"
+  贵阳: "270000"
+  南宁: "280000"
+  苏州: "090500"
+  无锡: "090200"
+  宁波: "070200"
+  厦门: "100400"

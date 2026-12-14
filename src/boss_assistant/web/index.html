@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>boss-assistant · 职位筛选与零虚构简历改写</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>🎯</text></svg>" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <span class="logo">B</span>
+    <div>
+      <strong>boss-assistant</strong>
+      <em>职位筛选 · 零虚构改写</em>
+    </div>
+  </div>
+  <nav id="nav">
+    <button data-view="search" class="active">职位搜索</button>
+    <button data-view="jobs">职位库</button>
+    <button data-view="resume">简历</button>
+    <button data-view="workbench">改写工作台</button>
+    <button data-view="settings">设置</button>
+  </nav>
+  <div class="side-foot">
+    <div id="queue-badge" class="badge idle">队列空闲</div>
+    <div id="llm-badge" class="badge">LLM 未检测</div>
+    <a class="docs" href="https://github.com/" target="_blank" rel="noreferrer">开源协议与文档见 README</a>
+  </div>
+</aside>
+
+<main>
+  <header class="topbar">
+    <h1 id="view-title">职位搜索</h1>
+    <div class="top-actions">
+      <span id="toast" class="toast" hidden></span>
+    </div>
+  </header>
+
+  <!-- 职位搜索 -->
+  <section class="view" data-view="search">
+    <div class="grid two">
+      <form class="card" id="search-form">
+        <h2>发起搜索</h2>
+        <p class="hint">先查本地库，缓存过期才会真正抓取；任务进入串行队列，<b>排队中</b>与<b>执行中</b>分开显示。</p>
+        <label>关键词<input name="keyword" placeholder="如：后端工程师" required /></label>
+        <label>城市<select name="city"><option value="">全部</option></select></label>
+        <label>站点<span class="multi" id="site-picker"></span></label>
+        <div class="row">
+          <label>页数<input name="pages" type="number" min="1" max="20" placeholder="默认" /></label>
+          <label>补详情条数<input name="detail_limit" type="number" min="0" max="60" placeholder="默认" /></label>
+        </div>
+        <label class="check"><input type="checkbox" name="force" /> 忽略缓存，强制重新抓取</label>
+        <button class="primary" type="submit">加入队列</button>
+      </form>
+      <div class="card">
+        <h2>队列与执行 <button class="link" id="runs-refresh" type="button">刷新</button></h2>
+        <div id="runs" class="runs"><span class="hint">暂无任务</span></div>
+        <h2 class="mt">站点登录态</h2>
+        <div id="site-status" class="sites"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 职位库 -->
+  <section class="view" data-view="jobs" hidden>
+    <form class="card filters" id="filter-form">
+      <div class="row wrap">
+        <label>包含关键词<input name="include" placeholder="逗号分隔，全部命中" /></label>
+        <label>排除关键词<input name="exclude" placeholder="逗号分隔" /></label>
+        <label>城市<select name="cities" multiple size="1" id="city-filter"><option value="">全部</option></select></label>
+        <label>站点<select name="sites" multiple size="1" id="site-filter"><option value="">全部</option></select></label>
+      </div>
+      <div class="row wrap">
+        <label>月薪下限 k<input name="salary_min_k" type="number" min="0" step="1" /></label>
+        <label>月薪上限 k<input name="salary_max_k" type="number" min="0" step="1" /></label>
+        <label>经验≤ 年<input name="experience_max_years" type="number" min="0" step="1" /></label>
+        <label>学历≤<select name="education_max">
+          <option value="">不限</option><option value="不限">不限</option><option value="大专">大专</option>
+          <option value="本科">本科</option><option value="硕士">硕士</option><option value="博士">博士</option>
+        </select></label>
+        <label>近 N 天<input name="within_days" type="number" min="1" step="1" /></label>
+        <label>排序<select name="sort">
+          <option value="updated">更新时间</option><option value="salary">薪资中位</option>
+          <option value="created">入库时间</option><option value="title">标题</option>
+        </select></label>
+        <label class="check"><input type="checkbox" name="favorite" /> 只看收藏</label>
+        <label class="check"><input type="checkbox" name="has_jd" /> 只到有 JD</label>
+      </div>
+      <div class="row">
+        <button class="primary" type="submit">筛选</button>
+        <button type="button" id="filter-reset">重置</button>
+        <button type="button" id="paste-job">粘贴职位入库</button>
+        <span class="grow"></span>
+        <span id="jobs-count" class="hint"></span>
+      </div>
+    </form>
+    <div class="card">
+      <div id="jobs-list" class="jobs"></div>
+      <div class="row pager"><button id="prev-page">上一页</button><span id="page-info" class="hint"></span><button id="next-page">下一页</button></div>
+    </div>
+  </section>
+
+  <!-- 简历 -->
+  <section class="view" data-view="resume" hidden>
+    <div class="grid two">
+      <div class="card">
+        <h2>上传 / 录入简历</h2>
+        <p class="hint">支持 docx / pdf / md / txt（pdfplumber 提取文字；扫描件请换可复制文字的 PDF）。解析后必须由你确认事实库，改写只会引用这些事实。</p>
+        <form id="upload-form">
+          <label>称呼<input name="name" placeholder="用于区分多份简历" /></label>
+          <label>文件<input name="file" type="file" accept=".docx,.pdf,.md,.markdown,.txt" required /></label>
+          <button class="primary" type="submit">上传并解析</button>
+        </form>
+        <div class="divider"></div>
+        <form id="text-form">
+          <label>称呼<input name="name" placeholder="用于区分多份简历" /></label>
+          <label>直接粘贴<textarea name="text" rows="6" placeholder="把简历正文粘进来……"></textarea></label>
+          <button type="submit">粘贴并解析</button>
+        </form>
+        <div class="divider"></div>
+        <h2>简历列表</h2>
+        <div id="resume-list" class="list"></div>
+      </div>
+      <div class="card">
+        <h2>事实库核对 <span id="resume-meta" class="hint"></span></h2>
+        <p class="hint">每条事实都有稳定 id（如 <code>exp-1.b2</code>），改写结果用 <code>fact_refs</code> 回指它们。改完点「保存并确认」。</p>
+        <div id="fact-editor" class="facts"><span class="hint">先选择一份简历</span></div>
+        <div class="row">
+          <button class="primary" id="save-profile">保存并确认</button>
+          <button id="reparse">用当前 LLM 重新解析</button>
+          <button id="activate">设为当前简历</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 改写工作台 -->
+  <section class="view" data-view="workbench" hidden>
+    <div class="workbench">
+      <div class="card left">
+        <h2>目标职位</h2>
+        <label>选择已抓取职位<select id="wb-job"><option value="">— 手工粘贴 JD —</option></select></label>
+        <div id="wb-job-info" class="kv"></div>
+        <div class="divider"></div>
+        <form id="wb-form">
+          <label>使用简历<select name="resume_id" id="wb-resume"></select></label>
+          <label>岗位名<input name="title" placeholder="未选职位时填写" /></label>
+          <label>公司<input name="company" /></label>
+          <label>职位描述 JD<textarea name="jd_text" rows="10" placeholder="粘贴 JD 全文（选中的职位会自动带出）"></textarea></label>
+          <div class="row">
+            <label>篇幅<select name="length">
+              <option value="one_page">一页</option><option value="two_page">一到两页</option><option value="compact">极简</option>
+            </select></label>
+            <label>语言<select name="language"><option value="zh">中文</option><option value="en">English</option></select></label>
+          </div>
+          <label>强调方向<input name="emphasis" placeholder="如：高并发、数据治理、带团队" /></label>
+          <label class="check"><input type="checkbox" name="deep_check" checked /> 追加 LLM 事实复核（更慢更严）</label>
+          <div class="row">
+            <button class="primary" type="submit">开始改写</button>
+            <button type="button" id="wb-analyze">只拆解 JD</button>
+          </div>
+        </form>
+        <div id="wb-requirements" class="reqs"></div>
+      </div>
+      <div class="card mid">
+        <h2>改写结果 <span id="rw-meta" class="hint"></span></h2>
+        <div class="row tight">
+          <button id="exp-docx">导出 DOCX</button><button id="exp-pdf">导出 PDF</button>
+          <button id="exp-md">导出 Markdown</button><button id="exp-html">导出 HTML</button>
+          <label class="check" title="只保留简历正文，不带审计段落，适合直接投递"><input type="checkbox" id="exp-deliverable" checked /> 投递版</label>
+          <span class="grow"></span><a id="exp-open" class="hint" hidden target="_blank">在新窗口打开</a>
+        </div>
+        <div id="rw-preview" class="preview"><span class="hint">左侧发起改写后，这里显示可投递版本；被拦截的虚构风险在右侧面板。</span></div>
+      </div>
+      <div class="card right">
+        <h2>溯源与审计</h2>
+        <div id="rw-audit" class="audit"><span class="hint">尚无记录</span></div>
+        <div class="divider"></div>
+        <h2>历史改写</h2>
+        <div id="rw-history" class="list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 设置 -->
+  <section class="view" data-view="settings" hidden>
+    <div class="tabs" id="settings-tabs">
+      <button class="active" data-tab="llm">LLM 配置</button>
+      <button data-tab="sites">站点</button>
+      <button data-tab="tuning">运行参数</button>
+      <button data-tab="prompts">提示词</button>
+      <button data-tab="logs">API 日志</button>
+    </div>
+
+    <div class="tab" data-tab="llm">
+      <div class="card">
+        <h2>模型服务</h2>
+        <p class="hint">支持 OpenAI 兼容接口、Anthropic、Ollama。密钥可留在环境变量里，界面只记录变量名。默认 provider 用于简历解析/JD 拆解/改写；失败时按兜底链顺序重试。</p>
+        <div id="provider-list" class="list"></div>
+        <form id="provider-form" class="form-grid">
+          <label>名称<input name="name" placeholder="如：DeepSeek" required /></label>
+          <label>类型<select name="kind">
+            <option value="openai_compat">OpenAI 兼容</option><option value="anthropic">Anthropic</option><option value="ollama">Ollama</option>
+          </select></label>
+          <label>Base URL<input name="base_url" placeholder="https://api.deepseek.com/v1" /></label>
+          <label>模型<input name="model" placeholder="deepseek-chat" required /></label>
+          <label>密钥<input name="api_key" type="password" placeholder="留空表示不改 / 或填环境变量名" autocomplete="new-password" /></label>
+          <label>密钥环境变量<input name="api_key_env" placeholder="如 DEEPSEEK_API_KEY" /></label>
+          <label>温度<input name="temperature" type="number" step="0.1" min="0" max="2" /></label>
+          <label>最大 tokens<input name="max_tokens" type="number" step="1" min="64" /></label>
+          <label>超时秒<input name="timeout_s" type="number" step="1" min="10" /></label>
+          <label class="check"><input name="enabled" type="checkbox" checked /> 启用</label>
+          <label class="check"><input name="is_default" type="checkbox" /> 设为默认</label>
+          <label class="check"><input name="is_fallback" type="checkbox" /> 允许兜底</label>
+          <div class="row span">
+            <button class="primary" type="submit">保存</button>
+            <button type="button" id="provider-clear">清空表单</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>试跑</h2>
+        <p class="hint">用当前调用链真实发一次请求，确认配置可用（会写入 API 日志）。</p>
+        <form id="llm-test-form">
+          <label>System<textarea name="system" rows="2" placeholder="可留空"></textarea></label>
+          <label>用户消息<textarea name="user" rows="2" required>用一句话说明你能做什么</textarea></label>
+          <label class="check"><input type="checkbox" name="json_mode" /> 要求 JSON 输出</label>
+          <button class="primary" type="submit">发送</button>
+        </form>
+        <pre id="llm-test-out" class="pre"></pre>
+      </div>
+    </div>
+
+    <div class="tab" data-tab="sites" hidden>
+      <div class="card">
+        <h2>站点与登录</h2>
+        <p class="hint">首次使用请点「登录」：会弹出本机浏览器，扫码后程序自动检测登录态并保存在 <code>data/browser/&lt;site&gt;</code>（已在 .gitignore 中）。站点差异全部写在 <code>config/sites/*.yaml</code>，改完点「重载配置」免重启。</p>
+        <div class="row">
+          <button id="sites-refresh">刷新</button><button id="sites-reload">重载站点配置</button>
+        </div>
+        <div id="sites-table" class="table"></div>
+        <div id="site-errors" class="warn"></div>
+      </div>
+    </div>
+
+    <div class="tab" data-tab="tuning" hidden>
+      <div class="card">
+        <h2>运行参数</h2>
+        <p class="hint">这里改的是覆盖层（存数据库），基础配置仍在 <code>config/settings.yaml</code>；改完立即生效并保留 YAML 的注释。</p>
+        <form id="tuning-form"></form>
+        <div class="row"><button class="primary" id="tuning-save">保存</button><button id="tuning-reset">清除覆盖</button></div>
+      </div>
+    </div>
+
+    <div class="tab" data-tab="prompts" hidden>
+      <div class="card">
+        <h2>提示词模板</h2>
+        <p class="hint">「零虚构」的约束写在 <code>resume_rewrite</code> 与 <code>fact_check</code> 模板里，可自行收紧；保存后版本号自增，改写记录会带上当时版本。</p>
+        <div id="prompt-list" class="list"></div>
+        <form id="prompt-form" hidden>
+          <h3 id="prompt-title"></h3>
+          <p class="hint" id="prompt-desc"></p>
+          <label>System<textarea name="system" rows="10" class="mono"></textarea></label>
+          <label>User<textarea name="user" rows="14" class="mono"></textarea></label>
+          <div class="row">
+            <button class="primary" type="submit">保存（版本 +1）</button>
+            <button type="button" id="prompt-reset">恢复默认</button>
+            <button type="button" id="prompt-cancel">取消</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="tab" data-tab="logs" hidden>
+      <div class="card">
+        <h2>API 调用日志</h2>
+        <p class="hint">所有 <code>/api/*</code> 请求都会留痕：方法、路径、查询串、JSON 入参（密钥字段自动打码）、状态码、耗时、错误。</p>
+        <div class="row wrap">
+          <label>路径过滤<input id="log-path" placeholder="如 /api/jobs" /></label>
+          <label class="check"><input type="checkbox" id="log-errors" /> 只看失败</label>
+          <button id="log-refresh">刷新</button>
+          <button id="log-clear">清空</button>
+        </div>
+        <div id="log-stats" class="hint"></div>
+        <div id="log-table" class="table"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-box">
+    <header><h3 id="modal-title"></h3><button id="modal-close" type="button">×</button></header>
+    <div id="modal-body"></div>
+    <footer>
+      <button id="modal-copy" type="button">复制全文</button>
+      <button id="modal-ok" class="primary" type="button">关闭</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal" id="confirm-modal" hidden>
+  <div class="modal-box small">
+    <header><h3 id="confirm-title">确认</h3><button id="confirm-close" type="button">×</button></header>
+    <div id="confirm-body" class="pad"></div>
+    <footer><button id="confirm-no" type="button">取消</button><button id="confirm-yes" class="danger" type="button">确定</button></footer>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+# BOSS直聘 站点适配配置
+# 说明：本项目把「城市/薪资/经验/学历」等筛选统一交给本地筛选引擎，
+# URL 只带关键词与城市码，避免猜测各站私有筛选参数导致风控或改版即失效。
+
+id: boss
+name: BOSS直聘
+enabled: true
+homepage: https://www.zhipin.com
+locale: zh-CN
+
+login:
+  url: https://www.zhipin.com/web/geek/job-recommend
+  # 命中任一 cookie 即认为已有登录态
+  auth_cookies: [bst, wt2, boot]
+  logged_in_selector: ".search-form-box, .job-card-wrapper, [class*=search]"
+  logged_out_markers: ["登录/注册", "APP内扫码", "扫码成功"]
+  # 未登录访问搜索页会被跳到这些地方，命中即提示先登录，不再空跑
+  redirect_markers: ["/web/user", "zhipin.com/login", "security-check", "common/jobpublish"]
+  # 人工完成扫码/验证码的最长等待，超时即返回失败，不阻塞其它任务
+  wait_seconds: 180
+
+search:
+  url: "https://www.zhipin.com/web/geek/job?query={keyword}&city={city}&page={page}"
+  scroll_to_load: true
+  scroll_rounds: 4
+  # 方案 A：拦截页面自身发出的列表 XHR（最稳，改版影响最小）
+  responses:
+    - match: "wapi/zpgeek/search/joblist.json"
+      items: "zpData.jobList | data.jobList | result"
+      total: "zpData.resCount | zpData.totalPage"
+      fields:
+        site_job_id: "encryptJobId | jobId | securityId"
+        title: "jobName | name"
+        company: "brandName | companyName"
+        salary_text: "salaryDesc | salaryStr"
+        city: "cityName | city"
+        district: "area | districtName"
+        experience: "experienceName"
+        education: "degreeName"
+        labels: "labels | jobLabels"
+        brief: "jobDescribe | describe"
+        stage_name: "brandStageName"
+        industry: "brandIndustry"
+        size: "brandScaleName"
+        url: "encryptedUrl | url"
+  # 方案 B：DOM 兜底
+  dom:
+    item: ".job-card-wrap, .job-card-wrapper, li.job-card-box"
+    fields:
+      title: { selector: ".job-name, .job-title .name", text: true }
+      company: { selector: ".company-name a, .boss-name", text: true }
+      salary_text: { selector: ".salary, .red", text: true }
+      district: { selector: ".company-location, .job-area", text: true }
+      experience: { selector: ".job-info .tag-list li:nth-child(1), .job-tags span:nth-child(1)", text: true }
+      education: { selector: ".job-info .tag-list li:nth-child(2), .job-tags span:nth-child(2)", text: true }
+    link: { selector: "a.job-card-left, a[href*='job_detail']", attr: "href" }
+
+detail:
+  url: "https://www.zhipin.com/job_detail/{site_job_id}.html"
+  responses:
+    - match: "wapi/zpgeek/job/detail.json"
+      root: "zpData | data"
+      fields:
+        jd_text: "job.postDescription | job.describe | postDescription"
+        company: "job.brandName | brandName"
+        welfare: "job.jobLabels | jobLabels"
+  dom:
+    jd_text: { selector: ".job-sec-text, div[class*=job-detail] .text, .dic-job-detail", text: true }
+    company: { selector: ".company-info .name, .boss-name", text: true }
+
+risk:
+  # 命中即判定触发风控，立即中止本站点抓取并提示重新登录
+  captcha_markers: ["验证码", "安全验证", "滑动验证", "verify.zhipin.com"]
+  http_status: [403, 429]
+
+cities:
+  全国: "100010000"
+  北京: "101010100"
+  上海: "101020100"
+  广州: "101280100"
+  深圳: "101280600"
+  杭州: "101210100"
+  成都: "101270100"
+  武汉: "101200100"
+  南京: "101190100"
+  西安: "101110100"
+  苏州: "101190400"
+  天津: "101030100"
+  重庆: "101041700"
+  合肥: "101220100"
+  郑州: "101180100"
+  长沙: "101250100"
+  青岛: "101120200"
+  东莞: "101281600"
+  佛山: "101280800"
+  宁波: "101210400"
+  厦门: "101230200"
+  福州: "101230100"
+  济南: "101120100"
+  大连: "101160200"
+  沈阳: "101070100"
+  昆明: "101290100"
+  哈尔滨: "101050100"
+  长春: "101060100"
+  南昌: "101240100"
+  贵阳: "101260100"
+  南宁: "101300100"
+  无锡: "101190200"
+  珠海: "101280700"
+  石家庄: "101090100"
+  太原: "101100100"
+  乌鲁木齐: "101130100"
+  呼和浩特: "101080100"
+  兰州: "101160100"
+  银川: "101170100"
+  西宁: "101150100"
+  拉萨: "101140100"

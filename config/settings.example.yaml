@@ -1,0 +1,75 @@
+# boss-assistant 运行配置示例
+# 复制为 config/settings.yaml 后按需修改；所有项也可用环境变量覆盖，
+# 前缀 BOSS_ASSISTANT_，层级用双下划线，例如：
+#   BOSS_ASSISTANT_SCRAPING__HEADLESS=true
+#   BOSS_ASSISTANT_SERVER__PORT=9000
+
+server:
+  host: 127.0.0.1        # 仅本机监听；改成 0.0.0.0 前请自行加反代与鉴权
+  port: 8765
+
+paths:
+  data_dir: ./data       # 数据库、上传、导出、浏览器 profile、日志的根目录
+  sites_dir: ./config/sites
+
+database:
+  # 留空则自动使用 <data_dir>/boss_assistant.db
+  url: ""
+  echo_sql: false
+
+scraping:
+  enabled: true
+  headless: false          # 首次登录需要看到二维码/滑块，故默认有头
+  browser: chromium
+  profile_dir: ""          # 留空 => <data_dir>/browser/<site_id>，登录态持久化在此
+  nav_timeout_ms: 45000
+  response_timeout_ms: 25000
+  detail_fetch: true       # 是否补抓详情页拿完整 JD
+  detail_limit: 12         # 单次搜索最多补抓多少条详情
+  max_pages: 3             # 单次搜索最多翻页数
+  delay_min_ms: 1500       # 请求间隔下限（对站点友好，也是风控第一道防线）
+  delay_max_ms: 4000
+  cache_ttl_minutes: 720   # 命中该时间窗内的缓存则不再发起网络请求
+  site_timeout_s: 120      # 单站点整体看门狗，超时即失败，绝不把队列钉死
+  max_browsers: 1          # 同时最多打开几个浏览器实例（共享硬件资源，串行更稳）
+  dump_on_failure: true    # 抓不到数据时保存截图与 HTML 到 data/logs/debug，便于改站点配置
+
+resume:
+  max_upload_mb: 20
+  allowed_ext: [".docx", ".pdf", ".md", ".markdown", ".txt"]
+
+rewrite:
+  temperature: 0.3
+  max_jobs_per_batch: 5
+  # 事实溯源阈值：段落若没有任何可验证的 fact_id 即判为虚构，直接拦截
+  require_fact_refs: true
+  prompt_version: "v1"
+
+logging:
+  level: INFO
+  api_log: true            # 记录所有 /api/* 请求（方法、路径、参数、耗时、状态）
+  dir: ""                  # 留空 => <data_dir>/logs
+
+llm:
+  # 引导配置：首次启动时写入数据库成为默认 provider，之后在 Web「LLM 设置」里维护。
+  # 也可完全留空，直接在界面添加。
+  bootstrap:
+    - name: deepseek
+      kind: openai_compat
+      base_url: https://api.deepseek.com
+      api_key_env: DEEPSEEK_API_KEY    # 从环境变量读取，仓库里不出现明文密钥
+      model: deepseek-chat
+      temperature: 0.3
+      max_tokens: 4096
+      timeout_s: 180
+      supports_json_mode: true
+      is_default: true
+    - name: ollama
+      kind: ollama
+      base_url: http://127.0.0.1:11434
+      model: qwen2.5:14b
+      temperature: 0.3
+      max_tokens: 4096
+      timeout_s: 300
+      supports_json_mode: false
+      is_default: false

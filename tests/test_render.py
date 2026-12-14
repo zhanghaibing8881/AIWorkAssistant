@@ -1,0 +1,134 @@
+"""渲染测试：Markdown → HTML → docx/pdf 的产物契约。
+
+重点是「投递版」必须真的不含审计章节——带 `[skill-1]` 这类溯源标记和
+「待补充」段落的版本只用于自己核对，发给 HR 会显得奇怪。
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from boss_assistant.resume.render import (
+    html_without_audit,
+    markdown_to_html,
+    render_html,
+    render_markdown,
+    to_docx,
+)
+
+
+@pytest.fixture()
+def rewrite_result() -> dict:
+    return {
+        "headline": "5 年后端工程师",
+        "summary": {"text": "5 年后端经验，主导订单系统重构", "fact_refs": ["basic.years_experience"]},
+        "skills": [{"group": "语言", "items": [{"name": "Python", "note": "熟练", "fact_refs": ["skill-1"]}]}],
+        "experiences": [
+            {
+                "company": "A公司",
+                "title": "后端工程师",
+                "start": "2020-01",
+                "end": "2024-06",
+                "bullets": [{"text": "负责订单系统，QPS 提升 3 倍", "fact_refs": ["exp-1.b1"]}],
+            }
+        ],
+        "projects": [],
+        "education": [{"school": "某大学", "degree": "本科", "major": "计算机"}],
+        "certificates": [{"name": "系统架构设计师", "year": "2023", "fact_refs": ["cert-1"]}],
+    }
+
+
+@pytest.fixture()
+def basic() -> dict:
+    return {"name": "张三", "phone": "13800000000", "email": "z@x.com", "city": "杭州", "years_experience": "5"}
+
+
+@pytest.fixture()
+def audit() -> dict:
+    return {
+        "gaps": [{"requirement": "高并发经验", "why": "事实库无 10 万级 QPS 记录", "how_to_fill": "补充压测数据"}],
+        "blocked": [{"where": "技能·语言", "reason": "没有可溯源的事实引用", "text": "Rust"}],
+        "warnings": [],
+        "coverage": 20.0,
+        "used_refs": ["skill-1"],
+        "facts_total": 15,
+    }
+
+
+def test_markdown_has_name_contact_and_section_order(rewrite_result: dict, basic: dict, audit: dict) -> None:
+    md = render_markdown(rewrite_result, basic=basic, audit=audit)
+    assert md.startswith("# 张三")
+    assert "13800000000" in md and "杭州" in md
+    for heading in ("## 个人简介", "## 专业技能", "## 工作经历", "## 教育背景"):
+        assert heading in md
+    assert md.index("## 个人简介") < md.index("## 专业技能") < md.index("## 工作经历")
+
+
+def test_markdown_renders_fact_refs_as_markers(rewrite_result: dict, basic: dict) -> None:
+    md = render_markdown(rewrite_result, basic=basic)
+    assert "`[skill-1]`" in md
+    assert "`[exp-1.b1]`" in md
+    assert "`[cert-1]`" in md
+
+
+def test_audit_sections_are_appended_last(rewrite_result: dict, basic: dict, audit: dict) -> None:
+    md = render_markdown(rewrite_result, basic=basic, audit=audit)
+    assert "## 待补充（不会出现在投递版简历里）" in md
+    assert "## 已拦截的虚构风险" in md
+    assert "高并发经验" in md and "Rust" in md
+    assert md.index("## 教育背景") < md.index("## 已拦截的虚构风险")
+
+
+def test_markdown_without_audit_has_no_internal_sections(rewrite_result: dict, basic: dict) -> None:
+    md = render_markdown(rewrite_result, basic=basic)
+    assert "已拦截" not in md
+    assert "待补充" not in md
+
+
+def test_html_without_audit_cuts_both_internal_sections(rewrite_result: dict, basic: dict, audit: dict) -> None:
+    body = html_without_audit(render_markdown(rewrite_result, basic=basic, audit=audit))
+    assert "Rust" not in body
+    assert "高并发经验" not in body
+    assert "## 个人简介" in body
+
+
+def test_deliverable_html_drops_internal_sections_and_fact_markers_stay(rewrite_result: dict, basic: dict, audit: dict) -> None:
+    md = render_markdown(rewrite_result, basic=basic, audit=audit)
+    clean = render_html(html_without_audit(md), title="投递 A 公司", hide_audit=True)
+    assert "Rust" not in clean
+    assert "待补充" not in clean
+    assert "张三" in clean
+
+
+def test_full_html_keeps_audit_for_review(rewrite_result: dict, basic: dict, audit: dict) -> None:
+    html = render_html(render_markdown(rewrite_result, basic=basic, audit=audit), hide_audit=False)
+    assert "Rust" in html
+    assert "高并发经验" in html
+
+
+def test_html_escaping_blocks_script_injection() -> None:
+    """简历文本来自外部解析结果，标签不能原样注入页面。"""
+
+    html = markdown_to_html("# <script>alert(1)</script>\n\n安全内容")
+    assert "<script>" not in html
+    assert "alert(1)" in html
+
+
+def test_markdown_to_html_structure(rewrite_result: dict, basic: dict) -> None:
+    html = markdown_to_html(render_markdown(rewrite_result, basic=basic))
+    assert "<h1>张三</h1>" in html
+    assert "<h2>专业技能</h2>" in html
+    assert "<li>" in html
+
+
+def test_to_docx_writes_a_real_zip_container(tmp_path, rewrite_result: dict, basic: dict) -> None:
+    target = tmp_path / "resume.docx"
+    path = to_docx(render_markdown(rewrite_result, basic=basic), target, title="张三")
+    assert path.exists()
+    assert path.stat().st_size > 1024
+    assert path.read_bytes()[:2] == b"PK"  # docx = zip
+
+
+def test_to_docx_creates_missing_parent(tmp_path, rewrite_result: dict, basic: dict) -> None:
+    target = tmp_path / "nested" / "deep" / "resume.docx"
+    assert to_docx(render_markdown(rewrite_result, basic=basic), target).exists()

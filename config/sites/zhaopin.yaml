@@ -1,0 +1,99 @@
+# 智联招聘 站点适配配置
+
+id: zhaopin
+name: 智联招聘
+enabled: true
+homepage: https://www.zhaopin.com
+locale: zh-CN
+
+login:
+  url: https://i.zhaopin.com/
+  auth_cookies: [cname, zp_token, at, lt]
+  logged_in_selector: ".job-list, .search-result, [class*=job-card]"
+  logged_out_markers: ["登录/注册", "扫码登录"]
+  redirect_markers: ["i.zhaopin.com/login", "passport.zhaopin.com", "/account/login"]
+  wait_seconds: 180
+
+search:
+  # jl 留空 => 全国；城市码请按需在本文件 cities 中维护
+  url: "https://sou.zhaopin.com/?kw={keyword}&jl={city}&p={page}"
+  scroll_to_load: true
+  scroll_rounds: 4
+  responses:
+    - match: "fe-api.zhaopin.com/c/i/sou"
+      items: "data.list | result.data.list"
+      total: "data.totalCount | data.count"
+      fields:
+        site_job_id: "positionId | jobid"
+        title: "jobName"
+        company: "companyTitle | companyName | ppTitle"
+        salary_text: "salary60 | salary | mark"
+        city: "city | cityName"
+        district: "district | districtName"
+        experience: "experienceName | ll"
+        education: "degreeName | degreename"
+        labels: "tags | skills"
+        brief: "description | jobDescribe"
+        stage_name: "companyLink"
+        industry: "companyIndustry"
+        size: "companySize"
+  dom:
+    item: "[class*=joblist] [class*=job-card], .joblist-box__item"
+    fields:
+      title: { selector: "[class*=job-card-title], .info__name", text: true }
+      company: { selector: "[class*=company-name], .company-name", text: true }
+      salary_text: { selector: "[class*=salary], .info__salary", text: true }
+      district: { selector: "[class*=job-card-location], .info__address", text: true }
+      experience: { selector: "[class*=tag-list] span:nth-child(1)", text: true }
+      education: { selector: "[class*=tag-list] span:nth-child(2)", text: true }
+    link: { selector: "a[href*='jobs.zhaopin.com']", attr: "href" }
+
+detail:
+  url: "https://jobs.zhaopin.com/{site_job_id}.htm"
+  responses:
+    - match: "describePosition|positionDetail"
+      root: "data"
+      fields:
+        jd_text: "description | jobDescription"
+  dom:
+    jd_text: { selector: ".description, .job-description, [class*=descriptions]", text: true }
+    company: { selector: ".company-name, .title-com .name", text: true }
+
+risk:
+  captcha_markers: ["验证中心", "请完成安全验证", "访问过于频繁"]
+  http_status: [403, 429]
+
+cities:
+  全国: ""
+  北京: "676"
+  上海: "664"
+  广州: "763"
+  深圳: "765"
+  杭州: "653"
+  成都: "801"
+  武汉: "736"
+  南京: "650"
+  西安: "832"
+  苏州: "661"
+  天津: "581"
+  重庆: "551"
+  合肥: "692"
+  郑州: "745"
+  长沙: "748"
+  青岛: "572"
+  东莞: "571"
+  佛山: "3537"
+  宁波: "530"
+  厦门: "675"
+  福州: "672"
+  济南: "823"
+  大连: "521"
+  沈阳: "577"
+  昆明: "808"
+  哈尔滨: "418"
+  长春: "758"
+  南昌: "701"
+  贵阳: "706"
+  南宁: "715"
+  无锡: "528"
+  珠海: "570"
