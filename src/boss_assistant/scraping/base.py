@@ -236,10 +236,23 @@ class ConfiguredSite:
             await page.goto(site.login.url or site.homepage, wait_until="domcontentloaded")
             deadline = asyncio.get_running_loop().time() + wait
             while asyncio.get_running_loop().time() < deadline:
-                cookies = {c["name"] for c in await context.cookies(site.homepage or None)}
-                detected = not site.login.auth_cookies or any(name in cookies for name in site.login.auth_cookies)
-                if not detected and site.login.logged_in_selector:
-                    detected = bool(await page.query_selector(site.login.logged_in_selector))
+                # 扫码期间站点会自己跳转（登录页 → 推荐页），那一刻读 cookie 或读 DOM 都会抛
+                # 「Execution context was destroyed」。它是一次正常刷新，不是失败，
+                # 绝不能让它终止整个登录流程——否则用户还没扫完任务就已经死了。
+                try:
+                    cookies = {c["name"] for c in await context.cookies(site.homepage or None)}
+                except Exception:
+                    await asyncio.sleep(2)
+                    continue
+                if site.login.auth_cookies:
+                    detected = any(name in cookies for name in site.login.auth_cookies)
+                elif site.login.logged_in_selector:
+                    try:
+                        detected = bool(await page.query_selector(site.login.logged_in_selector))
+                    except Exception:
+                        detected = False
+                else:
+                    detected = True
                 # 检测到 cookie 只是第一步，还要站点自己认这个登录态
                 if detected and await self._session_ok(context):
                     return True

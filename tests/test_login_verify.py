@@ -165,3 +165,45 @@ def test_login_flow_reuses_the_open_tab_and_keeps_it_open() -> None:
     assert context.opened == 0, "已有标签页时必须复用"
     assert existing.closed is False, "登录成功后也不能关掉用户的页面"
     assert existing.goto_urls == [adapter.site.login.url]
+
+
+def test_page_navigation_during_scan_does_not_kill_the_login_flow() -> None:
+    """真实事故：扫码途中站点自己跳转，`Page.query_selector` 抛
+    「Execution context was destroyed」，登录任务 5 秒就报「登录流程异常」终止，
+    用户根本来不及扫。跳转必须被当作「这一轮没检测到」继续等。"""
+
+    class _NavigatingPage(_Page):
+        async def query_selector(self, _: str) -> None:
+            raise RuntimeError("Execution context was destroyed, most likely because of a navigation")
+
+    verify = LoginVerify(url="https://www.zhipin.com/wapi/x", path="code", expect="0")
+    site = _site(verify)
+    # 没有 cookie 判据的站点才会走 DOM 探测
+    site.login.auth_cookies = []
+    context = _OpenContext([])
+    page = _NavigatingPage()
+    context.pages.append(page)
+    adapter = ConfiguredSite(site, browser=_Browser(context))  # type: ignore[arg-type]
+    assert asyncio.run(adapter.ensure_login(timeout_s=1)) is False
+    assert page.closed is False
+
+
+def test_cookie_probe_skips_dom_reading_entirely() -> None:
+    """配了 auth_cookies 就以 cookie + 会话接口为准，不做无谓的 DOM 读取（少一次跳转即少一次风险）。"""
+
+    class _CountingPage(_Page):
+        def __init__(self) -> None:
+            super().__init__()
+            self.probed = 0
+
+        async def query_selector(self, sel: str) -> None:
+            self.probed += 1
+            return None
+
+    verify = LoginVerify(url="https://www.zhipin.com/wapi/x", path="code", expect="0")
+    context = _OpenContext([{"name": "boot", "value": "x"}], {"code": 0})
+    page = _CountingPage()
+    context.pages.append(page)
+    adapter = _adapter(context, verify)
+    assert asyncio.run(adapter.ensure_login(timeout_s=30)) is True
+    assert page.probed == 0

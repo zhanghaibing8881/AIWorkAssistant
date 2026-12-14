@@ -23,6 +23,7 @@ logs/
 .ruff_cache/
 .coverage
 htmlcov/
+.trae-html-share-packages/
 
 # ---- 编辑器 / 系统 ----
 .idea/
