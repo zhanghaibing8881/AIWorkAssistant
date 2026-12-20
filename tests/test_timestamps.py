@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import asyncio
 
-from boss_assistant.db import new_session
-from boss_assistant.db.models import Job, SearchRun, SiteState, utcnow
-from boss_assistant.jobs.service import SearchWorker, enqueue_search
+from ai_work_assistant.db import new_session
+from ai_work_assistant.db.models import Job, SearchRun, SiteState, utcnow
+from ai_work_assistant.jobs.service import SearchWorker, enqueue_search
 
 
 def _enqueue(sites: list[str], keyword: str = "Python", detail_limit: int = 0) -> list[int]:
@@ -142,9 +142,9 @@ class _StubAdapters:
 
 
 def _run_with_stub(client, monkeypatch, records, stats, keyword: str, *, detail_fetch: bool = False, detail_limit: int = 0):
-    import boss_assistant.scraping as scraping
-    from boss_assistant.config import get_config
-    from boss_assistant.jobs.service import SearchWorker as _W
+    import ai_work_assistant.scraping as scraping
+    from ai_work_assistant.config import get_config
+    from ai_work_assistant.jobs.service import SearchWorker as _W
 
     monkeypatch.setattr(get_config().scraping, "detail_fetch", detail_fetch)
     run_id = _enqueue(["job51"], keyword=keyword, detail_limit=detail_limit)[0]

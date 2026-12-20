@@ -7,7 +7,7 @@
 
 | 内容 | 存放位置 | 是否进版本库 |
 | --- | --- | --- |
-| 简历原文、结构化事实库 | `data/uploads/`、`data/boss_assistant.db` | 否（`.gitignore` 已排除 `data/`） |
+| 简历原文、结构化事实库 | `data/uploads/`、`data/ai_work_assistant.db` | 否（`.gitignore` 已排除 `data/`） |
 | 站点 Cookie / 登录会话 | `data/browser/<站点>` | 否 |
 | 改写结果与导出件 | `data/exports/`、数据库 | 否 |
 | 接口调用日志（含参数） | 数据库 `api_log` 表 | 否 |

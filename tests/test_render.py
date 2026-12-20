@@ -10,7 +10,7 @@ from typing import Optional
 
 import pytest
 
-from boss_assistant.resume.render import (
+from ai_work_assistant.resume.render import (
     html_without_audit,
     markdown_to_html,
     render_html,
@@ -175,7 +175,7 @@ def test_export_keeps_the_two_versions_apart(rewrite_result: dict, basic: dict, 
     import asyncio
     from datetime import datetime, timezone
 
-    from boss_assistant.resume.render import export_rewrite, render_markdown
+    from ai_work_assistant.resume.render import export_rewrite, render_markdown
 
     class _Row:
         created_at = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
@@ -199,7 +199,7 @@ def test_export_docx_keeps_markers_only_in_review(rewrite_result: dict, basic: d
     import asyncio
     from datetime import datetime, timezone
 
-    from boss_assistant.resume.render import export_rewrite, render_markdown
+    from ai_work_assistant.resume.render import export_rewrite, render_markdown
 
     class _Row:
         created_at = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
@@ -227,7 +227,7 @@ def test_to_pdf_honours_the_version_it_was_given(tmp_path, monkeypatch) -> None:
     import types
     from pathlib import Path
 
-    from boss_assistant.resume.render import to_pdf
+    from ai_work_assistant.resume.render import to_pdf
 
     captured: dict[str, str] = {}
 

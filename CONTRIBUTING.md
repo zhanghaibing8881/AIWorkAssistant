@@ -25,8 +25,8 @@ pytest -q
 起服务：
 
 ```bash
-boss-assistant init
-boss-assistant serve            # http://127.0.0.1:8765
+ai-work-assistant init
+ai-work-assistant serve            # http://127.0.0.1:8765
 ```
 
 ## 项目铁律
@@ -46,7 +46,7 @@ boss-assistant serve            # http://127.0.0.1:8765
    裁剪与告警都写进 `audit`，不许静默丢弃。改这块必须同步更新
    `tests/test_zero_fabrication.py`。
 6. **所有 `/api/*` 请求都要留痕。** 方法、路径、参数、耗时、状态码入库，
-   密钥字段自动打码（见 `src/boss_assistant/api/app.py` 的中间件）。
+   密钥字段自动打码（见 `src/ai_work_assistant/api/app.py` 的中间件）。
 7. **中文优先。** 面向用户的文字、代码注释、日志、提交信息、文档一律中文。
    标识符保持英文。
 8. **不写临时脚本进仓库。** 取证、复现、调试脚本放本地并被 `.gitignore` 覆盖；

@@ -1,8 +1,8 @@
-# boss-assistant 运行配置示例
+# ai-work-assistant 运行配置示例
 # 复制为 config/settings.yaml 后按需修改；所有项也可用环境变量覆盖，
-# 前缀 BOSS_ASSISTANT_，层级用双下划线，例如：
-#   BOSS_ASSISTANT_SCRAPING__HEADLESS=true
-#   BOSS_ASSISTANT_SERVER__PORT=9000
+# 前缀 AI_WORK_ASSISTANT_，层级用双下划线，例如：
+#   AI_WORK_ASSISTANT_SCRAPING__HEADLESS=true
+#   AI_WORK_ASSISTANT_SERVER__PORT=9000
 
 server:
   host: 127.0.0.1        # 仅本机监听；改成 0.0.0.0 前请自行加反代与鉴权
@@ -13,7 +13,7 @@ paths:
   sites_dir: ./config/sites
 
 database:
-  # 留空则自动使用 <data_dir>/boss_assistant.db
+  # 留空则自动使用 <data_dir>/ai_work_assistant.db
   url: ""
   echo_sql: false
 

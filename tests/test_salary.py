@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from boss_assistant.jobs.salary import parse_salary
+from ai_work_assistant.jobs.salary import parse_salary
 
 
 @pytest.mark.parametrize(

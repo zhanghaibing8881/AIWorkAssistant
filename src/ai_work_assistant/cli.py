@@ -1,4 +1,4 @@
-"""命令行入口：``boss-assistant <子命令>``。
+"""命令行入口：``ai-work-assistant <子命令>``。
 
 命令行与 Web 界面共用同一套服务层，行为完全一致：先查库、缺了才抓、
 抓到就入库；改写永远走「零虚构」校验。这里只是给不给浏览器的人一个入口。
@@ -239,7 +239,7 @@ def cmd_search(args: argparse.Namespace) -> int:
         return 1
     _out(f"已入队 {len(ids)} 个任务：{ids}")
     if not args.wait:
-        _out("CLI 默认抓完即退；常驻抓取请起服务：boss-assistant serve")
+        _out("CLI 默认抓完即退；常驻抓取请起服务：ai-work-assistant serve")
         return 0
     return _run_with_browser(lambda: _drain(ids))
 
@@ -303,7 +303,7 @@ def cmd_jobs(args: argparse.Namespace) -> int:
     for row in rows:
         _out("  " + _fmt_job(row))
     if not rows:
-        _out("  （职位库为空或条件太严：先跑 boss-assistant search）")
+        _out("  （职位库为空或条件太严：先跑 ai-work-assistant search）")
     return 0
 
 
@@ -383,7 +383,7 @@ def cmd_resume_list(args: argparse.Namespace) -> int:
     with new_session() as session:
         rows = list_resumes(session)
         if not rows:
-            _out("（简历库为空：boss-assistant resume add <pdf/docx/txt/md>）")
+            _out("（简历库为空：ai-work-assistant resume add <pdf/docx/txt/md>）")
         for row in rows:
             hints = needs_confirmation(row.profile or {})
             _out(
@@ -417,7 +417,7 @@ def cmd_rewrite(args: argparse.Namespace) -> int:
     cfg = get_config()
     bootstrap(cfg)
     if not args.resume:
-        _out("用法：boss-assistant rewrite <简历ID> [职位ID] [--jd-file JD.txt]")
+        _out("用法：ai-work-assistant rewrite <简历ID> [职位ID] [--jd-file JD.txt]")
         return 1
     resume_id = int(args.resume[0])
     job_id = int(args.resume[1]) if len(args.resume) > 1 else None
@@ -430,7 +430,7 @@ def cmd_rewrite(args: argparse.Namespace) -> int:
         with new_session() as session:
             resume = get_resume(session, resume_id) or active_resume(session)
             if resume is None:
-                _out("还没有简历，先执行 boss-assistant resume add <文件>")
+                _out("还没有简历，先执行 ai-work-assistant resume add <文件>")
                 return 1
             try:
                 row = await rewrite_resume(
@@ -477,7 +477,7 @@ def cmd_rewrites(args: argparse.Namespace) -> int:
     with new_session() as session:
         rows = session.scalars(select(Rewrite).order_by(Rewrite.id.desc()).limit(args.limit)).all()
         if not rows:
-            _out("（尚无改写记录：boss-assistant rewrite <简历ID> <职位ID>）")
+            _out("（尚无改写记录：ai-work-assistant rewrite <简历ID> <职位ID>）")
         for row in rows:
             audit = row.audit or {}
             _out(
@@ -578,8 +578,8 @@ def cmd_reset(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="boss-assistant", description="招聘站点职位筛选 + 零虚构简历改写")
-    parser.add_argument("--version", action="version", version=f"boss-assistant {__version__}")
+    parser = argparse.ArgumentParser(prog="ai-work-assistant", description="招聘站点职位筛选 + 零虚构简历改写")
+    parser.add_argument("--version", action="version", version=f"ai-work-assistant {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("init", help="建库、写默认 provider 与提示词")

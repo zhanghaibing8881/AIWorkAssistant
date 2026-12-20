@@ -34,6 +34,6 @@
 
 三处同步（缺一项界面上就看不到或改了不生效）：
 
-- [ ] `src/boss_assistant/config.py`
+- [ ] `src/ai_work_assistant/config.py`
 - [ ] `config/settings.example.yaml`
-- [ ] `src/boss_assistant/api/routes/system.py` 的 `TUNABLE`（含中文名与说明）
+- [ ] `src/ai_work_assistant/api/routes/system.py` 的 `TUNABLE`（含中文名与说明）

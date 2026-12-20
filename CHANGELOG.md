@@ -37,6 +37,13 @@
 
 ### 变更
 
+- **产品更名为「AI 工作助手」**：不再叫「BOSS 助手」，避免与招聘站点 boss直聘混淆。
+  Python 包目录 `boss_assistant` → `ai_work_assistant`，命令行
+  `boss-assistant` → `ai-work-assistant`，环境变量前缀 `BOSS_ASSISTANT_` →
+  `AI_WORK_ASSISTANT_`（含 `BOSS_ASSISTANT_CONFIG` → `AI_WORK_ASSISTANT_CONFIG`）。
+  **不向后兼容**：升级后请改一遍 shell 配置里的环境变量名并重装
+  `pip install -e .` 以获得新命令；`data/` 下的库、登录态与导出文件不受影响，
+  站点标识仍为 `boss` / `51job` / `zhilian`（`ai-work-assistant login boss` 不变）。
 - **boss 城市码按官方字典逐条重抄**（400 个城市，来源
   `wapi/zpgeek/common/data/city/site.json`），修正重庆、大连等错码；
   新增锚定测试，防止凭印象再写错。

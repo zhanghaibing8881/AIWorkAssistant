@@ -149,7 +149,7 @@ class SearchWorker:
     def start(self) -> None:
         if self._task is None or self._task.done():
             self._stopping = False
-            self._task = asyncio.create_task(self._loop(), name="boss-assistant.search-worker")
+            self._task = asyncio.create_task(self._loop(), name="ai-work-assistant.search-worker")
 
     async def stop(self) -> None:
         self._stopping = True
@@ -167,7 +167,7 @@ class SearchWorker:
 
     # ---------- 队列 ----------
     async def _loop(self) -> None:
-        logger = logging.getLogger("boss_assistant")
+        logger = logging.getLogger("ai_work_assistant")
         try:
             self._recover_orphans()
         except Exception:
@@ -203,7 +203,7 @@ class SearchWorker:
         try:
             self._mark_failed(run_id, message, stage=stage)
         except Exception:
-            logging.getLogger("boss_assistant").exception("标记抓取任务 run=%s 失败时再次出错", run_id)
+            logging.getLogger("ai_work_assistant").exception("标记抓取任务 run=%s 失败时再次出错", run_id)
 
     def _recover_orphans(self) -> None:
         """进程崩溃留下的 running 记录标成 failed，不让它们永远卡在「执行中」。"""

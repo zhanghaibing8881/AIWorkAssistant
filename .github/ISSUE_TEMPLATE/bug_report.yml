@@ -20,8 +20,8 @@ body:
       label: 复现步骤
       description: 从干净状态开始
       value: |
-        1. boss-assistant init
-        2. boss-assistant login boss
+        1. ai-work-assistant init
+        2. ai-work-assistant login boss
         3. ...
       placeholder: |
         1. 打开「设置 → 站点」点登录
@@ -45,7 +45,7 @@ body:
     id: version
     attributes:
       label: 版本或 commit
-      description: 运行 `boss-assistant doctor` 会打印版本
+      description: 运行 `ai-work-assistant doctor` 会打印版本
       placeholder: 0.1.0 / c962098
     validations:
       required: true

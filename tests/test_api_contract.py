@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-SRC_ROOT = Path(__file__).resolve().parents[1] / "src" / "boss_assistant"
+SRC_ROOT = Path(__file__).resolve().parents[1] / "src" / "ai_work_assistant"
 
 
 def _web(name: str) -> str:
@@ -56,7 +56,7 @@ def test_fact_editor_passes_parent_item_to_bullet_block() -> None:
     assert "if (!Array.isArray(item.bullets)) item.bullets = [];" in js
     assert "item.bullets.forEach" in js
 
-    css = (Path(__file__).resolve().parents[1] / "src" / "boss_assistant" / "web" / "styles.css").read_text(encoding="utf-8")
+    css = (Path(__file__).resolve().parents[1] / "src" / "ai_work_assistant" / "web" / "styles.css").read_text(encoding="utf-8")
     assert "[hidden]" in css and "display: none" in css
 
 
@@ -175,7 +175,7 @@ def test_site_config_dump_is_not_self_referential() -> None:
 
     import json
 
-    from boss_assistant.sites import get_site_registry
+    from ai_work_assistant.sites import get_site_registry
 
     payload = get_site_registry().require("boss").model_dump()
     assert "raw" not in payload["raw"], "raw 不该再套一层 raw"

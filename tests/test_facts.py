@@ -5,8 +5,8 @@
 
 from __future__ import annotations
 
-from boss_assistant.resume.models import Profile, fact_index, profile_keywords
-from boss_assistant.resume.parse import ensure_ids
+from ai_work_assistant.resume.models import Profile, fact_index, profile_keywords
+from ai_work_assistant.resume.parse import ensure_ids
 
 
 def test_ensure_ids_fills_missing_and_keeps_existing(profile_raw: dict) -> None:

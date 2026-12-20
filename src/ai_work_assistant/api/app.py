@@ -5,7 +5,7 @@
      退出时停 worker 并关闭所有浏览器实例，避免遗留 Chromium 进程。
   2. ``/api/*`` 全量留痕（ApiLogMiddleware）：方法、路径、查询串、JSON 入参、
      状态码、耗时、错误。multipart 正文不入日志，只记大小。
-  3. 静态界面：``src/boss_assistant/web`` 直接挂载到 ``/``。
+  3. 静态界面：``src/ai_work_assistant/web`` 直接挂载到 ``/``。
 """
 
 from __future__ import annotations
@@ -35,8 +35,8 @@ _SENSITIVE = {"api_key", "apikey", "authorization", "token", "secret", "password
 def setup_logging() -> Path:
     cfg = get_config()
     cfg.log_dir.mkdir(parents=True, exist_ok=True)
-    path = cfg.log_dir / "boss_assistant.log"
-    root = logging.getLogger("boss_assistant")
+    path = cfg.log_dir / "ai_work_assistant.log"
+    root = logging.getLogger("ai_work_assistant")
     if not root.handlers:
         root.setLevel(getattr(logging, str(cfg.logging.level).upper(), logging.INFO))
         handler = RotatingFileHandler(path, maxBytes=2_000_000, backupCount=3, encoding="utf-8")
@@ -143,7 +143,7 @@ class ApiLogMiddleware:
                 )
                 session.commit()
         except Exception:  # noqa: BLE001 - 日志写失败绝不影响业务响应
-            logging.getLogger("boss_assistant").exception("写入 API 日志失败")
+            logging.getLogger("ai_work_assistant").exception("写入 API 日志失败")
 
 
 def create_app() -> FastAPI:
@@ -160,7 +160,7 @@ def create_app() -> FastAPI:
             apply_saved_overrides(session)
         worker = get_search_worker()
         worker.start()
-        logging.getLogger("boss_assistant").info("boss-assistant %s 已启动，抓取 worker 就绪", __version__)
+        logging.getLogger("ai_work_assistant").info("ai-work-assistant %s 已启动，抓取 worker 就绪", __version__)
         try:
             yield
         finally:
@@ -170,10 +170,10 @@ def create_app() -> FastAPI:
 
                 await get_adapters().close_all()
             except Exception:  # noqa: BLE001 - 关闭失败不影响进程退出
-                logging.getLogger("boss_assistant").exception("关闭浏览器实例失败")
+                logging.getLogger("ai_work_assistant").exception("关闭浏览器实例失败")
 
     app = FastAPI(
-        title="boss-assistant",
+        title="ai-work-assistant",
         version=__version__,
         description="多站点职位聚合筛选 + 基于 JD 的零虚构简历改写",
         lifespan=lifespan,
@@ -217,7 +217,7 @@ def run(host: str | None = None, port: int | None = None, reload: bool = False) 
 
     cfg = get_config()
     uvicorn.run(
-        "boss_assistant.api.app:app" if reload else app,
+        "ai_work_assistant.api.app:app" if reload else app,
         host=host or cfg.server.host,
         port=port or cfg.server.port,
         reload=reload,

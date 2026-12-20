@@ -1,6 +1,6 @@
-# BOSS 助手（boss-assistant）
+# AI 工作助手（ai-work-assistant）
 
-本地运行的招聘助手：从 **boss直聘 / 前程无忧(51job) / 智联招聘** 等站点抓取职位、按条件筛选，
+本地运行的 AI 工作助手（当前能力集中在求职环节）：从 **boss直聘 / 前程无忧(51job) / 智联招聘** 等站点抓取职位、按条件筛选，
 再依据目标岗位的 JD **改写你的简历**——让它更贴合岗位，但**绝不编造你没有的东西**。
 
 - 界面：内置 Web 控制台（抓取队列、职位库、事实库、改写工作台、设置）
@@ -17,11 +17,11 @@
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
 [![CI](https://github.com/zhanghaibing8881/AIWorkAssistant/actions/workflows/ci.yml/badge.svg)](https://github.com/zhanghaibing8881/AIWorkAssistant/actions/workflows/ci.yml)
 
-> **关于名字**：仓库叫 `AIWorkAssistant`，而 Python 包名、CLI 命令名和界面标题仍是
-> `boss-assistant` / 「BOSS 助手」—— 三者是有意分开的：仓库名要能容纳后续接入的更多
-> 求职与办公能力，而命令名一旦发布就不宜再变。
-> 所以 `git clone` 下来得到的目录是 `AIWorkAssistant`，但 `pip install -e .` 装好后
-> 敲的命令是 `boss-assistant`（例如 `boss-assistant serve`）。
+> **名称对照**：仓库 `AIWorkAssistant`、中文全称「AI 工作助手」、包名与命令行
+> `ai-work-assistant` 指的是同一个东西，只是三种书写形态。`git clone` 得到的目录是
+> `AIWorkAssistant`，`pip install -e .` 之后敲的命令是 `ai-work-assistant`。
+> 另外注意：站点标识仍叫 `boss`（即 boss直聘），所以会看到
+> `ai-work-assistant login boss` 这种句子——前面是程序名，后面是招聘网站，两者无关。
 
 ---
 
@@ -73,7 +73,7 @@ python -m venv .venv
 .venv\Scripts\activate            # Linux/macOS 用 source .venv/bin/activate
 
 pip install -r requirements.txt
-pip install -e .                  # 提供 boss-assistant 命令
+pip install -e .                  # 提供 ai-work-assistant 命令
 ```
 
 抓取需要 Playwright 的 Chromium（只做简历 PDF 导出也需要它）：
@@ -85,7 +85,7 @@ playwright install chromium
 自检环境是否就绪：
 
 ```bash
-boss-assistant doctor
+ai-work-assistant doctor
 ```
 
 `doctor` 会检查配置是否加载、依赖是否齐全、数据目录、站点 YAML 是否可解析、LLM 兜底链是否可用。
@@ -95,8 +95,8 @@ boss-assistant doctor
 ## 快速开始
 
 ```bash
-boss-assistant init      # 生成 data/ 目录与默认配置
-boss-assistant serve     # 启动 http://127.0.0.1:8765
+ai-work-assistant init      # 生成 data/ 目录与默认配置
+ai-work-assistant serve     # 启动 http://127.0.0.1:8765
 ```
 
 浏览器打开 <http://127.0.0.1:8765>，按顺序做四件事：
@@ -189,7 +189,7 @@ JD 原文 ──拆解──▶ requirements[] ──┐                     │
 命令行等价操作：
 
 ```bash
-boss-assistant llm --name deepseek --model deepseek-chat --base-url https://api.deepseek.com/v1 --api-key-env DEEPSEEK_API_KEY
+ai-work-assistant llm --name deepseek --model deepseek-chat --base-url https://api.deepseek.com/v1 --api-key-env DEEPSEEK_API_KEY
 ```
 
 提示词本身也可编辑：「设置 → 提示词」提供 4 个模板
@@ -203,20 +203,20 @@ boss-assistant llm --name deepseek --model deepseek-chat --base-url https://api.
 界面能做的事都有 CLI 等价命令，方便脚本化和排障：
 
 ```bash
-boss-assistant doctor                     # 环境自检
-boss-assistant sites                      # 站点 YAML 概览
-boss-assistant login boss                 # 弹有头浏览器扫码登录
-boss-assistant check                      # 检查各站点登录态
-boss-assistant search "后端开发" 杭州 --sites boss --pages 2
-boss-assistant jobs --keyword python --salary-min 30 --exclude 外包 --limit 20
-boss-assistant resume add ./我的简历.pdf
-boss-assistant resume list
-boss-assistant resume use 1
-boss-assistant rewrite 1 42 --format docx # 简历1 × 职位42，并直接导出
-boss-assistant rewrite 1 --jd-file jd.txt --length two_page
-boss-assistant rewrites
-boss-assistant serve --reload
-boss-assistant reset                      # 清库清导出（需 --yes 确认）
+ai-work-assistant doctor                     # 环境自检
+ai-work-assistant sites                      # 站点 YAML 概览
+ai-work-assistant login boss                 # 弹有头浏览器扫码登录
+ai-work-assistant check                      # 检查各站点登录态
+ai-work-assistant search "后端开发" 杭州 --sites boss --pages 2
+ai-work-assistant jobs --keyword python --salary-min 30 --exclude 外包 --limit 20
+ai-work-assistant resume add ./我的简历.pdf
+ai-work-assistant resume list
+ai-work-assistant resume use 1
+ai-work-assistant rewrite 1 42 --format docx # 简历1 × 职位42，并直接导出
+ai-work-assistant rewrite 1 --jd-file jd.txt --length two_page
+ai-work-assistant rewrites
+ai-work-assistant serve --reload
+ai-work-assistant reset                      # 清库清导出（需 --yes 确认）
 ```
 
 `search` 会在当前进程内把队列跑完并实时打印每个站点的阶段与结果。
@@ -226,7 +226,7 @@ boss-assistant reset                      # 清库清导出（需 --yes 确认�
 ## 配置文件
 
 优先级：**环境变量 > `config/settings.yaml` > `config/settings.example.yaml` 默认值**。
-环境变量前缀 `BOSS_ASSISTANT_`，嵌套用双下划线，例如 `BOSS_ASSISTANT_SCRAPING__HEADLESS=true`。
+环境变量前缀 `AI_WORK_ASSISTANT_`，嵌套用双下划线，例如 `AI_WORK_ASSISTANT_SCRAPING__HEADLESS=true`。
 
 ```yaml
 server:
@@ -333,11 +333,11 @@ cities:                      # 城市名 -> 站点城市码
 ## 架构
 
 ```
-src/boss_assistant/
+src/ai_work_assistant/
 ├─ config.py          分层配置：env > settings.yaml > example，路径自动锚定项目根
 ├─ sites.py           站点 YAML 的数据模型
 ├─ prompts.py         4 个提示词模板与 {{变量}} 渲染
-├─ cli.py             boss-assistant 命令行
+├─ cli.py             ai-work-assistant 命令行
 ├─ db/                SQLAlchemy 模型与会话（Job/Resume/Rewrite/SearchRun/ApiLog/LlmProvider/…）
 ├─ scraping/
 │  ├─ browser.py      Playwright 持久化上下文、站点锁与并发信号量
@@ -410,11 +410,11 @@ Markdown→HTML→docx 渲染与投递版裁剪、站点 YAML 完整性与硬编
 ## 常见问题
 
 **点「搜索」提示需要登录？**
-运行 `boss-assistant login boss`（或在界面「设置 → 站点」点登录），扫码后登录态会持久化，之后不用重复扫。
+运行 `ai-work-assistant login boss`（或在界面「设置 → 站点」点登录），扫码后登录态会持久化，之后不用重复扫。
 
 **抓到 0 条？**
 先看 `data/logs/debug/` 下的截图和 HTML——通常是站点改版导致选择器或 XHR 路径变了，
-改对应 YAML 即可，不用动代码。`boss-assistant check` 能确认登录态。
+改对应 YAML 即可，不用动代码。`ai-work-assistant check` 能确认登录态。
 
 **改写结果一片红（全是拦截）？**
 说明事实库太薄。到「简历」页把经历、项目、技能的每一条补充完整并勾选确认，
@@ -436,7 +436,7 @@ PDF 复用 Playwright 的 Chromium，先执行 `playwright install chromium`。
 
 | 内容 | 位置 | 是否进版本库 |
 | --- | --- | --- |
-| 简历原文、事实库 | `data/uploads/`、`data/boss_assistant.db` | 否 |
+| 简历原文、事实库 | `data/uploads/`、`data/ai_work_assistant.db` | 否 |
 | 站点 Cookie / 登录会话 | `data/browser/<站点>` | 否 |
 | 导出件 | `data/exports/`、数据库 | 否 |
 | 接口调用日志（含参数） | 数据库 | 否 |

@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from boss_assistant.db.models import Base, Job
-from boss_assistant.jobs.filter import JobFilter, apply_filter
+from ai_work_assistant.db.models import Base, Job
+from ai_work_assistant.jobs.filter import JobFilter, apply_filter
 
 
 @pytest.fixture()

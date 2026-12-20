@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import asyncio
 
-from boss_assistant.scraping.base import ConfiguredSite
-from boss_assistant.scraping.registry import get_site_registry
-from boss_assistant.sites import LoginVerify, SiteConfig
+from ai_work_assistant.scraping.base import ConfiguredSite
+from ai_work_assistant.scraping.registry import get_site_registry
+from ai_work_assistant.sites import LoginVerify, SiteConfig
 
 
 class _Response:

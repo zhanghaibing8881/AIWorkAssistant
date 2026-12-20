@@ -3,13 +3,13 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "boss-assistant"
+name = "ai-work-assistant"
 version = "0.1.0"
 description = "开源求职助手：多招聘网站职位聚合筛选 + 基于 JD 的「零虚构」简历改写"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "boss-assistant contributors" }]
+authors = [{ name = "ai-work-assistant contributors" }]
 keywords = ["job", "resume", "bosszhipin", "51job", "zhaopin", "llm", "playwright"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -43,7 +43,7 @@ dependencies = [
 dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
 
 [project.scripts]
-boss-assistant = "boss_assistant.cli:main"
+ai-work-assistant = "ai_work_assistant.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/zhanghaibing8881/AIWorkAssistant"
@@ -54,7 +54,7 @@ Changelog = "https://github.com/zhanghaibing8881/AIWorkAssistant/blob/main/CHANG
 where = ["src"]
 
 [tool.setuptools.package-data]
-boss_assistant = ["py.typed", "web/*.html", "web/*.css", "web/*.js"]
+ai_work_assistant = ["py.typed", "web/*.html", "web/*.css", "web/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

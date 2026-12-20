@@ -3,8 +3,8 @@
 约定：
   * 配置文件默认 ``config/settings.yaml``，不存在则回落到 ``settings.example.yaml``，
     保证 clone 下来即可跑起来。
-  * 环境变量前缀 ``BOSS_ASSISTANT_``，层级用 ``__`` 分隔，
-    例如 ``BOSS_ASSISTANT_SCRAPING__HEADLESS=true``。
+  * 环境变量前缀 ``AI_WORK_ASSISTANT_``，层级用 ``__`` 分隔，
+    例如 ``AI_WORK_ASSISTANT_SCRAPING__HEADLESS=true``。
   * 所有相对路径按项目根目录解析，避免从不同工作目录启动时行为漂移。
 """
 
@@ -17,7 +17,7 @@ from typing import Any, Optional
 import yaml
 from pydantic import BaseModel, Field
 
-ENV_PREFIX = "BOSS_ASSISTANT_"
+ENV_PREFIX = "AI_WORK_ASSISTANT_"
 CONFIG_FILENAME = "settings.yaml"
 EXAMPLE_FILENAME = "settings.example.yaml"
 
@@ -160,7 +160,7 @@ class AppConfig(BaseModel):
     def db_url(self) -> str:
         if self.database.url:
             return self.database.url
-        return f"sqlite:///{(self.data_dir / 'boss_assistant.db').as_posix()}"
+        return f"sqlite:///{(self.data_dir / 'ai_work_assistant.db').as_posix()}"
 
     @property
     def db_path(self) -> Optional[Path]:

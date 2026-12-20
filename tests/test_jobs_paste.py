@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from boss_assistant.jobs.service import fingerprint
+from ai_work_assistant.jobs.service import fingerprint
 
 JD = """【高级后端开发工程师（支付方向）】
 职责：
@@ -67,9 +67,9 @@ def test_paste_rejects_short_jd(client) -> None:
 def test_records_without_url_do_not_overwrite_each_other(client) -> None:
     """空 url 不能当匹配条件：否则同站所有无链接记录命中同一行，职位互相覆盖。"""
 
-    from boss_assistant.db import new_session
-    from boss_assistant.db.models import Job
-    from boss_assistant.jobs.service import upsert_jobs
+    from ai_work_assistant.db import new_session
+    from ai_work_assistant.db.models import Job
+    from ai_work_assistant.jobs.service import upsert_jobs
     from sqlalchemy import select
 
     records = [

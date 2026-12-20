@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-import boss_assistant
-from boss_assistant.config import get_config
-from boss_assistant.scraping.registry import get_site_registry
+import ai_work_assistant
+from ai_work_assistant.config import get_config
+from ai_work_assistant.scraping.registry import get_site_registry
 
 ALLOWED_PLACEHOLDERS = {"keyword", "query", "city", "city_code", "page", "site_job_id", "url"}
 
@@ -88,7 +88,7 @@ JOB51_ITEM = {
 
 
 def test_job51_response_mapping_extracts_every_key_field() -> None:
-    from boss_assistant.scraping.mapping import map_fields
+    from ai_work_assistant.scraping.mapping import map_fields
 
     site = get_site_registry().require("job51")
     rule = next(r for r in site.search.responses if "search-pc" in r.match)
@@ -110,7 +110,7 @@ def test_job51_response_mapping_extracts_every_key_field() -> None:
 def test_job51_labels_fall_back_to_welfare_list_without_dicts() -> None:
     """福利字段是对象数组，只能取 chineseTitle，否则入库会变成一串 dict 文本。"""
 
-    from boss_assistant.scraping.mapping import map_fields
+    from ai_work_assistant.scraping.mapping import map_fields
 
     rule = next(r for r in get_site_registry().require("job51").search.responses if "search-pc" in r.match)
     got = map_fields({"jobTags": None, "jobWelfareCodeDataList": JOB51_ITEM["jobWelfareCodeDataList"]}, rule.fields)
@@ -166,7 +166,7 @@ def test_dom_rule_supports_json_attribute_and_multi_element_fields() -> None:
 def test_dom_extractor_js_handles_json_key_and_all() -> None:
     """_DOM_JS 是字符串里的 JS，改坏了 Python 侧不会报错，只能静态校验关键分支存在。"""
 
-    from boss_assistant.scraping.base import _DOM_JS
+    from ai_work_assistant.scraping.base import _DOM_JS
 
     for token in ("f.json_key", "JSON.parse", "f.all", "querySelectorAll"):
         assert token in _DOM_JS, f"DOM 抽取脚本缺少 {token} 分支"
@@ -175,7 +175,7 @@ def test_dom_extractor_js_handles_json_key_and_all() -> None:
 def test_field_mapping_syntax_is_pipe_alternation() -> None:
     """`"a.b | c.d"` 表示取不到就换下一个；写歪了会导致整站字段为空。"""
 
-    from boss_assistant.scraping.mapping import get_first
+    from ai_work_assistant.scraping.mapping import get_first
 
     data = {"x": {"y": 1}, "z": 2}
     assert get_first(data, "x.y | z") == 1
@@ -185,7 +185,7 @@ def test_field_mapping_syntax_is_pipe_alternation() -> None:
 def test_wildcard_path_maps_remaining_keys_over_list() -> None:
     """`list[*].name` 必须真的逐个元素取 name——以前 * 之后的键被丢掉了。"""
 
-    from boss_assistant.scraping.mapping import get_first, walk
+    from ai_work_assistant.scraping.mapping import get_first, walk
 
     data = {"list": [{"name": "a", "v": 1}, {"name": "b"}, {}, {"name": None}]}
     assert get_first(data, "list[*].name") == ["a", "b"]
@@ -195,7 +195,7 @@ def test_wildcard_path_maps_remaining_keys_over_list() -> None:
 
 
 def test_empty_value_falls_through_to_next_alternative() -> None:
-    from boss_assistant.scraping.mapping import get_first
+    from ai_work_assistant.scraping.mapping import get_first
 
     assert get_first({"a": None, "b": "x"}, "a | b") == "x"
     assert get_first({"a": [], "b": "x"}, "a | b") == "x"
@@ -218,7 +218,7 @@ def test_unknown_city_falls_back_to_nationwide() -> None:
 
 
 def test_search_url_is_fully_rendered() -> None:
-    from boss_assistant.scraping.base import ConfiguredSite
+    from ai_work_assistant.scraping.base import ConfiguredSite
 
     for site in get_site_registry().all():
         url = ConfiguredSite(site).search_url("后端开发", "北京", 2)
@@ -234,7 +234,7 @@ def test_unknown_site_raises_keyerror() -> None:
 def test_python_sources_contain_no_site_hostnames() -> None:
     """站点域名只能出现在 config/sites/*.yaml 里，代码里出现就是硬编码。"""
 
-    root = Path(boss_assistant.__file__).parent
+    root = Path(ai_work_assistant.__file__).parent
     pattern = re.compile(r"https?://[a-z0-9./-]*?(liepin|zhaopin|51job|job51|lagou|kanzhun|bosszhipin)", re.I)
     offenders = []
     for path in root.rglob("*.py"):

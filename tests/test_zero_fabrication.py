@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from boss_assistant.resume.rewrite import validate_result
+from ai_work_assistant.resume.rewrite import validate_result
 
 
 def _result() -> dict:

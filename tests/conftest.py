@@ -34,23 +34,23 @@ def client(tmp_path, monkeypatch):
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("BOSS_ASSISTANT_CONFIG", str(settings))
+    monkeypatch.setenv("AI_WORK_ASSISTANT_CONFIG", str(settings))
 
-    from boss_assistant.config import get_config
-    from boss_assistant.db import dispose
+    from ai_work_assistant.config import get_config
+    from ai_work_assistant.db import dispose
 
     dispose()
     get_config(reload=True)
 
     from fastapi.testclient import TestClient
 
-    from boss_assistant.api.app import create_app
+    from ai_work_assistant.api.app import create_app
 
     with TestClient(create_app()) as c:
         yield c
 
     dispose()
-    monkeypatch.delenv("BOSS_ASSISTANT_CONFIG", raising=False)
+    monkeypatch.delenv("AI_WORK_ASSISTANT_CONFIG", raising=False)
     get_config(reload=True)
 
 
@@ -80,13 +80,13 @@ def profile_raw() -> dict:
 
 @pytest.fixture()
 def profile(profile_raw):
-    from boss_assistant.resume.parse import ensure_ids
+    from ai_work_assistant.resume.parse import ensure_ids
 
     return ensure_ids(profile_raw)
 
 
 @pytest.fixture()
 def facts(profile):
-    from boss_assistant.resume.models import fact_index
+    from ai_work_assistant.resume.models import fact_index
 
     return fact_index(profile)
