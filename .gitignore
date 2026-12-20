@@ -24,6 +24,9 @@ config/settings.yaml
 scripts_local/
 probe_*/
 
+# ---- 发布用的推广文案（不属于代码库内容，只留本机）----
+docs/launch/
+
 # ---- 工具缓存 ----
 .pytest_cache/
 .pytest_tmp/

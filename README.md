@@ -78,6 +78,8 @@ MIT 协议，你可以自用、改代码、fork 出去自己维护。
 被裁剪的内容不会悄悄消失：审计面板会列出「模型想写但没事实支撑」的原句和被拦原因，
 你可以决定是补充事实，还是放弃这条表述。
 
+![流水线示意](docs/pipeline.svg)
+
 ---
 
 ## 安装
@@ -108,6 +110,47 @@ ai-work-assistant doctor
 ```
 
 `doctor` 会检查配置是否加载、依赖是否齐全、数据目录、站点 YAML 是否可解析、LLM 兜底链是否可用。
+
+### 没配过 Python 环境？照着敲（Windows 10 / 11）
+
+不需要懂命令行，逐行复制粘贴即可。
+
+1. **装 Git**（<https://git-scm.com/download/win>，一路下一步）。不想装也可以：
+   在仓库页面点绿色 **Code → Download ZIP**，解压后进到 `AIWorkAssistant` 目录，后面一样能跑。
+2. **装 Python 3.12**（<https://www.python.org/downloads/>）。安装第一屏**必须勾选**
+   `Add python.exe to PATH`，否则后面全都敲不了。已经装过但敲 `python` 提示「未找到命令」的，
+   下文所有 `python` 都换成 `py -3`。
+3. 在 `AIWorkAssistant` 文件夹的地址栏里输入 `powershell` 回车（会开一个当前目录的终端），
+   把下面整段粘进去回车：
+
+   ```powershell
+   python -m venv .venv
+   .venv\Scripts\Activate.ps1
+
+   pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+   pip install -e . -i https://pypi.tuna.tsinghua.edu.cn/simple
+   python -m playwright install chromium
+
+   python -m ai_work_assistant.cli init
+   python -m ai_work_assistant.cli serve
+   ```
+
+   这里故意用 `python -m ai_work_assistant.cli` 而不是 `ai-work-assistant`：
+   如果 `Scripts` 目录不在 PATH，命令名会「不是内部或外部命令」，而前者一定能跑。
+4. 浏览器打开 <http://127.0.0.1:8765>，接着看[快速开始](#快速开始)。
+
+Linux / macOS 只有一处不同：激活虚拟环境用 `source .venv/bin/activate`。
+
+常见拦路问题：
+
+| 现象 | 原因与解法 |
+| --- | --- |
+| `Activate.ps1` 报「禁止运行脚本」 | PowerShell 执行策略拦的。执行 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` 后重开终端；或者改用 cmd：`.venv\Scripts\activate.bat` |
+| `pip` 卡住不动 / `ReadTimeoutError` | 官方源慢。确认带上了上面的 `-i` 镜像参数，仍失败再加 `--timeout 120` 重试 |
+| `playwright install` 下载失败或极慢 | 重试一次通常就好；持续失败就换镜像：`$env:PLAYWRIGHT_DOWNLOAD_HOST="https://npmmirror.com/mirrors/playwright/"` 然后再执行安装命令 |
+| `ai-work-assistant` 不是内部或外部命令 | `Scripts` 不在 PATH，改用 `python -m ai_work_assistant.cli <子命令>`，功能完全一致 |
+| 服务起了但网页打不开 | 先看终端有没有打印启动成功；地址必须是 `127.0.0.1:8765`；端口被占用说明之前已经起过一个，别重复起 |
+| 首次搜索没弹浏览器 / 弹了扫完仍显示未登录 | 见[常见问题](#常见问题)。登录态存在 `data/browser/<站点>`，可以用 `python -m ai_work_assistant.cli login boss` 重新扫码 |
 
 ---
 
