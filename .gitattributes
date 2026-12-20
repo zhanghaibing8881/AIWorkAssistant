@@ -1,0 +1,25 @@
+# 跨平台一致的行尾与文本属性：仓库在 Windows 上开发，CI 与多数贡献者在 Linux/macOS，
+# 不锁行尾会让每次提交都带上一堆换行符 diff。
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.docx binary
+*.xlsx binary
+
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+*.py text
+*.js text
+*.css text
+*.html text
+*.yaml text
+*.yml text
+*.toml text
+*.md text
