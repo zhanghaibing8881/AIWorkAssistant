@@ -164,19 +164,30 @@ def cmd_login(args: argparse.Namespace) -> int:
     from .scraping import LoginRequired, ScrapeError, get_adapters
 
     adapters = get_adapters()
+    try:
+        wait = adapters.adapter(args.site).site.login.wait_seconds or 180
+    except Exception:  # noqa: BLE001 - 站点 id 不存在时交给 run 里统一报错
+        wait = 180
+    _out(f"正在打开浏览器：请在窗口里用手机 App 扫码并确认登录，最多等待 {wait} 秒…")
 
-    async def run() -> bool:
+    async def run() -> Optional[bool]:
         try:
             return await adapters.ensure_login(args.site)
         except (LoginRequired, ScrapeError) as exc:
             _out(f"登录失败：{exc}")
-            return False
+            return None
         except Exception as exc:  # noqa: BLE001 - 浏览器异常种类多，统一转成人话
             _out(f"登录异常：{type(exc).__name__}: {exc}")
-            return False
+            return None
 
     ok = _run_with_browser(run)
+    if ok is None:
+        return 1  # 原因已经打印，不再重复
     if not ok:
+        # 扫码超时不是异常，ensure_login 只返回 False；这里若不吭声，
+        # 命令就静默退出，跑的人只会盯着关掉的浏览器以为程序卡死了。
+        _out(f"{args.site} 登录未完成：{wait} 秒内没有检测到有效登录态（扫码后还要在手机 App 里点确认）。")
+        _out(f"重试：ai-work-assistant login {args.site}；查看当前登录态：ai-work-assistant check")
         return 1
     with new_session() as session:
         from .jobs.service import set_site_state
