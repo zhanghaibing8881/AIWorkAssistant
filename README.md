@@ -17,6 +17,12 @@
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
 [![CI](https://github.com/zhanghaibing8881/AIWorkAssistant/actions/workflows/ci.yml/badge.svg)](https://github.com/zhanghaibing8881/AIWorkAssistant/actions/workflows/ci.yml)
 
+> **关于名字**：仓库叫 `AIWorkAssistant`，而 Python 包名、CLI 命令名和界面标题仍是
+> `boss-assistant` / 「BOSS 助手」—— 三者是有意分开的：仓库名要能容纳后续接入的更多
+> 求职与办公能力，而命令名一旦发布就不宜再变。
+> 所以 `git clone` 下来得到的目录是 `AIWorkAssistant`，但 `pip install -e .` 装好后
+> 敲的命令是 `boss-assistant`（例如 `boss-assistant serve`）。
+
 ---
 
 ## 目录
