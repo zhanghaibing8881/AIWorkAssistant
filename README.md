@@ -15,7 +15,7 @@
 
 [![许可证](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
-[![CI](https://github.com/zhanghaibing8881/boss-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/zhanghaibing8881/boss-assistant/actions/workflows/ci.yml)
+[![CI](https://github.com/zhanghaibing8881/AIWorkAssistant/actions/workflows/ci.yml/badge.svg)](https://github.com/zhanghaibing8881/AIWorkAssistant/actions/workflows/ci.yml)
 
 ---
 
@@ -60,8 +60,8 @@
 要求 Python 3.10 及以上（含 Windows PowerShell）。
 
 ```bash
-git clone https://github.com/zhanghaibing8881/boss-assistant.git
-cd boss-assistant
+git clone https://github.com/zhanghaibing8881/AIWorkAssistant.git
+cd AIWorkAssistant
 
 python -m venv .venv
 .venv\Scripts\activate            # Linux/macOS 用 source .venv/bin/activate
@@ -452,8 +452,8 @@ PDF 复用 Playwright 的 Chromium，先执行 `playwright install chromium`。
 写错会静默抓到别的城市，比直接报错更难发现。改之前请读
 [CONTRIBUTING.md](CONTRIBUTING.md)，里面有取证方法、九条项目铁律和 PR 自查清单。
 
-- 报缺陷 / 提功能 / 报站点问题：[新建 issue](https://github.com/zhanghaibing8881/boss-assistant/issues/new/choose)
-- 安全漏洞请走 [私下发报告](https://github.com/zhanghaibing8881/boss-assistant/security/advisories/new)，不要开公开 issue
+- 报缺陷 / 提功能 / 报站点问题：[新建 issue](https://github.com/zhanghaibing8881/AIWorkAssistant/issues/new/choose)
+- 安全漏洞请走 [私下发报告](https://github.com/zhanghaibing8881/AIWorkAssistant/security/advisories/new)，不要开公开 issue
 - 提交前 `pytest -q` 必须全绿；修 bug 请先加一个能复现它的测试
 
 ---

@@ -6,8 +6,8 @@
 ## 环境准备
 
 ```bash
-git clone https://github.com/zhanghaibing8881/boss-assistant.git
-cd boss-assistant
+git clone https://github.com/zhanghaibing8881/AIWorkAssistant.git
+cd AIWorkAssistant
 
 python -m venv .venv
 .venv\Scripts\activate          # Linux/macOS 用 source .venv/bin/activate
@@ -90,6 +90,6 @@ boss-assistant serve            # http://127.0.0.1:8765
 
 ## 报问题
 
-用 [issue 模板](https://github.com/zhanghaibing8881/boss-assistant/issues/new/choose)。
+用 [issue 模板](https://github.com/zhanghaibing8881/AIWorkAssistant/issues/new/choose)。
 抓取类问题请务必附上 `data/logs/debug/` 里的截图/HTML（先自行打码掉个人信息）
 和「设置 → 接口日志」的相关行——没有现场证据的「抓不到」基本无法定位。

@@ -46,9 +46,9 @@ dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
 boss-assistant = "boss_assistant.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/zhanghaibing8881/boss-assistant"
-Issues = "https://github.com/zhanghaibing8881/boss-assistant/issues"
-Changelog = "https://github.com/zhanghaibing8881/boss-assistant/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/zhanghaibing8881/AIWorkAssistant"
+Issues = "https://github.com/zhanghaibing8881/AIWorkAssistant/issues"
+Changelog = "https://github.com/zhanghaibing8881/AIWorkAssistant/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]

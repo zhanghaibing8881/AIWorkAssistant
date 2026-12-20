@@ -42,7 +42,7 @@
 
 ## 报告漏洞
 
-- 优先用 GitHub [Security Advisory](https://github.com/zhanghaibing8881/boss-assistant/security/advisories/new)
+- 优先用 GitHub [Security Advisory](https://github.com/zhanghaibing8881/AIWorkAssistant/security/advisories/new)
   私下发报告，不要直接开公开 issue。
 - 不方便开 advisory 时，请开 issue 只写「存在某类问题」，细节走私聊。
 - 报告里请带上：版本或 commit、复现步骤、影响面（是否会泄露简历内容 / 登录态 / 密钥）。
