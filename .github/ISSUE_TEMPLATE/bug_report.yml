@@ -1,0 +1,75 @@
+name: 问题反馈
+description: 报告一个可复现的缺陷
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        没有现场证据的抓取类问题基本无法定位。请尽量把每一项都填实。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么
+      description: 现象 + 你期望的行为，一两句话讲清就够
+      placeholder: 入队搜索 boss「后端开发 / 杭州」，任务约 5 秒后变成失败，界面没有任何阶段变化
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从干净状态开始
+      value: |
+        1. boss-assistant init
+        2. boss-assistant login boss
+        3. ...
+      placeholder: |
+        1. 打开「设置 → 站点」点登录
+        2. 扫码后等待自动检测
+        3. 报错：未在限定时间内检测到登录态
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 现场证据
+      description: |
+        贴这些内容（**先把简历、姓名、手机号打码**）：
+        - `data/logs/debug/` 下的截图与 HTML 片段
+        - 「设置 → 接口日志」里相关请求的方法、路径、状态码、耗时
+        - 终端/服务日志的异常类型与首行原因
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本或 commit
+      description: 运行 `boss-assistant doctor` 会打印版本
+      placeholder: 0.1.0 / c962098
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: 涉及模块
+      multiple: true
+      options:
+        - 抓取 / 站点适配
+        - 登录态
+        - 职位库与筛选
+        - 简历解析 / 事实库
+        - 改写与零虚构校验
+        - 导出（docx / PDF）
+        - LLM 配置
+        - Web 界面
+        - 命令行
+        - 配置与部署
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境
+      description: 系统、Python 版本、是否用了代理
+      placeholder: Windows 11 / Python 3.12 / 无代理
+    validations:
+      required: true

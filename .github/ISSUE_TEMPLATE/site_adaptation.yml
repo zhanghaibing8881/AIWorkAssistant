@@ -1,0 +1,55 @@
+name: 站点适配问题
+description: 某个招聘站点抓不到、抓错城市、字段错位或风控误判
+labels: ["site-config"]
+body:
+  - type: dropdown
+    id: site
+    attributes:
+      label: 站点
+      options:
+        - boss（BOSS直聘）
+        - job51（前程无忧）
+        - zhaopin（智联招聘）
+        - 其他 / 自建 YAML
+    validations:
+      required: true
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: 症状
+      options:
+        - 抓到 0 条
+        - 抓到条数正常但字段错位（薪资/城市/经验为空或串了）
+        - 抓到的是别的城市的职位（城市码错）
+        - 详情页 JD 为空
+        - 误判风控 / 风控没拦住
+        - 登录态检测不准（明明已登录却提示未登录，或反之）
+        - 登录后一直转圈不结束
+    validations:
+      required: true
+  - type: textarea
+    id: search-term
+    attributes:
+      label: 搜索条件
+      description: 关键词、城市、页数——城市码问题必须给出这两个值
+      placeholder: 关键词「后端开发」，城市「重庆」，page=1
+    validations:
+      required: true
+  - type: textarea
+    id: payload
+    attributes:
+      label: 真实响应或 DOM 片段
+      description: |
+        这是最有用的信息。在浏览器开发者工具 Network 里找到列表接口，
+        贴**一小段** JSON（几百字节即可，**删掉个人信息和 cookie**）；
+        如果走的是 DOM 兜底，贴 `data/logs/debug/` 里的 HTML 片段与截图。
+        也可以直接贴「设置 → 站点 → YAML」里当前生效的配置。
+      render: json
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        提示：城市码必须照站点自己的字典接口抄，不能凭印象写——
+        写错会**静默抓到别的城市**，比直接报错更难发现。
+        参见 `config/sites/boss.yaml` 顶部注释与 `tests/test_sites_config.py`。

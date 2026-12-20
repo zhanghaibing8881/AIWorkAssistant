@@ -16,6 +16,14 @@ data/*
 logs/
 *.log
 
+# ---- 本机配置：可能写有 LLM 密钥，只提交 example 模板 ----
+config/settings.yaml
+
+# ---- 本地调试产物（截图、取证脚本、复现现场）----
+.screenshots/
+scripts_local/
+probe_*/
+
 # ---- 工具缓存 ----
 .pytest_cache/
 .pytest_tmp/

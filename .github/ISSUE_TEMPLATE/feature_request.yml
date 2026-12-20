@@ -1,0 +1,39 @@
+name: 功能请求
+description: 提议一个新能力或改进
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决的问题
+      description: 现在哪里别扭、代价是什么。别直接写方案，先写问题
+      placeholder: 每次改版都要手工比对 YAML 和真实响应，容易漏字段
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的做法
+      description: 界面/CLI 具体怎么操作，输入输出是什么
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 替代方案与折中
+      description: 现在你临时怎么绕过去的；不实现会怎样
+  - type: dropdown
+    id: boundary
+    attributes:
+      label: 是否涉及以下红线（涉及则说明理由）
+      multiple: true
+      options:
+        - 在 Python 里写站点专有的 URL / 选择器 / 字段映射 / 城市码
+        - 绕过验证码或反爬机制
+        - 把简历、Cookie、密钥发送到项目自有服务（本项目无服务端）
+        - 都不涉及
+  - type: markdown
+    attributes:
+      value: |
+        本项目定位是**个人求职用的本地工具**，大规模采集、多账号轮询、
+        简历代投这类需求不会实现。

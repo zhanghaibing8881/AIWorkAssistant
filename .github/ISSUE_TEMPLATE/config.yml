@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞请私下发报告
+    url: https://github.com/zhanghaibing8881/boss-assistant/security/advisories/new
+    about: 涉及简历泄露、登录态泄露、密钥泄露的问题请不要开公开 issue
+  - name: 使用与合规边界
+    url: https://github.com/zhanghaibing8881/boss-assistant/blob/main/README.md#合规与使用边界
+    about: 抓取招聘网站涉及对方服务条款，责任由使用者承担，请先读这一节

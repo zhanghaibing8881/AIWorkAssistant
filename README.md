@@ -13,6 +13,10 @@
 > 本项目只提供技术手段与可维护的配置层：**必须你本人在弹出的浏览器里扫码登录后才能抓到数据**，
 > 内置限速、页数上限与缓存时间窗，但使用责任在你。
 
+[![许可证](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
+[![CI](https://github.com/zhanghaibing8881/boss-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/zhanghaibing8881/boss-assistant/actions/workflows/ci.yml)
+
 ---
 
 ## 目录
@@ -29,7 +33,10 @@
 - [架构](#架构)
 - [测试](#测试)
 - [合规与使用边界](#合规与使用边界)
+- [数据与隐私](#数据与隐私)
 - [常见问题](#常见问题)
+- [参与贡献](#参与贡献)
+- [变更日志与许可证](#变更日志与许可证)
 
 ---
 
@@ -53,7 +60,7 @@
 要求 Python 3.10 及以上（含 Windows PowerShell）。
 
 ```bash
-git clone https://github.com/<你的账号>/boss-assistant.git
+git clone https://github.com/zhanghaibing8881/boss-assistant.git
 cd boss-assistant
 
 python -m venv .venv
@@ -417,6 +424,41 @@ PDF 复用 Playwright 的 Chromium，先执行 `playwright install chromium`。
 
 ---
 
-## 许可证
+## 数据与隐私
 
-[MIT](LICENSE)
+这个项目处理的是两样最敏感的东西：**你的简历**和**你在招聘网站的登录态**。
+
+| 内容 | 位置 | 是否进版本库 |
+| --- | --- | --- |
+| 简历原文、事实库 | `data/uploads/`、`data/boss_assistant.db` | 否 |
+| 站点 Cookie / 登录会话 | `data/browser/<站点>` | 否 |
+| 导出件 | `data/exports/`、数据库 | 否 |
+| 接口调用日志（含参数） | 数据库 | 否 |
+| LLM 密钥 | 建议只填**环境变量名**，密钥不落库 | 否 |
+
+- 默认只监听 `127.0.0.1`，无遥测、无自动更新、不上传任何使用统计。
+- 所有 `/api/*` 请求都会留痕，但 `api_key`、`token`、`secret`、`password`
+  一类字段在落库前自动打码。
+- 配了外部模型服务，简历事实与 JD 就会发给该服务商；介意请换本地 Ollama。
+- `config/settings.yaml` 可能含你写的密钥，已在 `.gitignore` 里，仓库只有 example 模板。
+
+完整边界、密钥处置与漏洞报告方式见 [SECURITY.md](SECURITY.md)。
+
+---
+
+## 参与贡献
+
+站点适配失效是最常见的issue，也是最容易改错的一类——**城市码必须照站点自己的字典抄**，
+写错会静默抓到别的城市，比直接报错更难发现。改之前请读
+[CONTRIBUTING.md](CONTRIBUTING.md)，里面有取证方法、九条项目铁律和 PR 自查清单。
+
+- 报缺陷 / 提功能 / 报站点问题：[新建 issue](https://github.com/zhanghaibing8881/boss-assistant/issues/new/choose)
+- 安全漏洞请走 [私下发报告](https://github.com/zhanghaibing8881/boss-assistant/security/advisories/new)，不要开公开 issue
+- 提交前 `pytest -q` 必须全绿；修 bug 请先加一个能复现它的测试
+
+---
+
+## 变更日志与许可证
+
+- [CHANGELOG.md](CHANGELOG.md)：行为层面的变更记录，不写文件清单。
+- [MIT](LICENSE)

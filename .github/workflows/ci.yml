@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: pytest / ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+        shell: bash
+
+      - name: 跑测试
+        # 测试不需要真实浏览器与网络：PDF 用假的 chromium 桩，抓取路径全部走配置解析
+        run: pytest -q
+
+      - name: 站点配置自检
+        run: boss-assistant sites
+
+  lint:
+    name: 语法与元数据
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 编译检查全部源码
+        run: python -m compileall -q src tests
+
+      - name: 打包元数据可解析
+        run: |
+          python -m pip install --quiet build
+          python -m build --sdist --no-isolation || python -m build --sdist
+
+      - name: 前端脚本语法检查
+        run: |
+          node --check src/boss_assistant/web/app.js
+        continue-on-error: true
